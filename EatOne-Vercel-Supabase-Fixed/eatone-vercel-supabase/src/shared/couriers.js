@@ -3,9 +3,11 @@
    Checked in December 2026:
    - DHL and Blue Dart accept the tracking number in the link, so the customer
      lands straight on the result.
-   - DTDC, India Post and The Professional Couriers have no link that fills the
-     number in (India Post and DTDC also ask for a captcha), so the website copies
-     the number first and the customer pastes it into the courier's tracking box.
+   - DTDC and India Post have no link that fills the number in (both also ask
+     for a captcha), so the website copies the number first and the customer
+     pastes it into the courier's tracking box.
+   The Professional Couriers was removed in Dec 2026: its tracking link stopped
+   working ("session expired").
    If a courier changes its website, update the url here only.
 ------------------------------------------------------------------- */
 
@@ -17,14 +19,6 @@ export const COURIERS = [
     color: "#C8102E",
     prefillsNumber: false,
     url: () => "https://www.indiapost.gov.in/",
-  },
-  {
-    key: "professional",
-    name: "The Professional Couriers",
-    note: "TPC",
-    color: "#D71920",
-    prefillsNumber: false,
-    url: () => "https://www.tpcindia.com/",
   },
   {
     key: "dtdc",

@@ -104,7 +104,7 @@ Re-download any invoice later: admin → **Find an order** → type the Order ID
 | Courier | What happens |
 |---|---|
 | DHL, Blue Dart | Opens the courier site with the number already filled in |
-| DTDC, India Post, The Professional Couriers | Copies the number and opens the courier's tracking page; the customer pastes it (these sites need a captcha or have no link for it) |
+| DTDC, India Post | Copies the number and opens the courier's tracking page; the customer pastes it (these sites need a captcha or have no link for it) |
 
 ---
 
