@@ -11,7 +11,7 @@ import {
 const WHATSAPP_NUMBER = "918618401072"; // WhatsApp business number, +91 country code included
 const WHATSAPP_DISPLAY = "+91 86184 01072";
 const BRAND_INSTAGRAM = "https://www.instagram.com/eat.one1/";
-const BRAND_LOGO = "https://eatone.vercel.app/assets/eatone-logo-DhlRZS1v.png";
+const BRAND_LOGO = "/eatone-logo.png"; // served from public/, so it never breaks on redeploy
 const LADOO_IMAGE = "https://eatone.vercel.app/assets/ladoo-real-BUc1IaPf.png";
 const BOWL_IMAGE = "https://eatone.vercel.app/assets/ladoo-bowl-D35IW5oU.jpg";
 const FSSAI_NUMBER = "21226008002884";
@@ -185,7 +185,8 @@ const products = [
   },
   {
     id: 4,
-    name: "Choco Hazelnut Ladoo",
+    name: "Choco Hazelnut Sugar-Free Ladoo",
+    image: "/products/chocolate-hazelnut-sugar-free.jpg",
     blurb: "Our indulgent one — roasted hazelnuts and cocoa, for when you want dessert that still does you good.", // placeholder copy, edit freely
     accent: "terracotta",
     prices: [
@@ -200,6 +201,42 @@ const products = [
       { quantity: "4 kg", price: 7199, minLadoos: 264, maxLadoos: 280 },
       { quantity: "4.5 kg", price: 8099, minLadoos: 297, maxLadoos: 315 },
       { quantity: "5 kg", price: 8999, minLadoos: 330, maxLadoos: 350 },
+    ],
+  },
+  {
+    id: 5,
+    name: "Hair Care Aliv Seed Ladoo",
+    image: "/products/hair-care-aliv-seed.jpg",
+    blurb: "Aliv (garden cress), flax, pumpkin and sesame seeds with almonds, walnuts, dates and warming spices.",
+    accent: "sage",
+    prices: [
+      { quantity: "500 gm", price: 799, minLadoos: 33, maxLadoos: 35 },
+      { quantity: "750 gm", price: 1199, minLadoos: 51, maxLadoos: 54 },
+      { quantity: "1 kg", price: 1549, minLadoos: 66, maxLadoos: 70 },
+    ],
+  },
+  {
+    id: 6,
+    name: "Thyroid Wellness Ladoo",
+    image: "/products/thyroid-wellness.jpg",
+    blurb: "Brazil nuts with flax, pumpkin and sunflower seeds, almonds, walnuts, makhana and dates — handcrafted in small batches.",
+    accent: "rust",
+    prices: [
+      { quantity: "500 gm", price: 899 },
+      { quantity: "750 gm", price: 1349 },
+      { quantity: "1 kg", price: 1699 },
+    ],
+  },
+  {
+    id: 7,
+    name: "Wedding Glow Ladoo",
+    image: "/products/wedding-glow.jpg",
+    blurb: "A nourishing blend of aliv, black sesame and flax seeds with almonds, walnuts, makhana and dates.",
+    accent: "terracotta",
+    prices: [
+      { quantity: "500 gm", price: 899, minLadoos: 33, maxLadoos: 35 },
+      { quantity: "750 gm", price: 1349, minLadoos: 51, maxLadoos: 54 },
+      { quantity: "1 kg", price: 1699, minLadoos: 66, maxLadoos: 70 },
     ],
   },
 ];
@@ -236,7 +273,7 @@ const faqs = [
   { q: "How long do the ladoos stay fresh?", a: "60 days." },
   { q: "How should I store the ladoos?", a: "Store them in a cool, dry place in an airtight container." },
   { q: "Do they need to be refrigerated?", a: "Not necessary." },
-  { q: "What sizes or quantities are available?", a: "Available in 500 gm, 750 gm, 1 kg, 1.5 kg, 2 kg, 2.5 kg, 3 kg, 3.5 kg, 4 kg, 4.5 kg and 5 kg sizes." },
+  { q: "What sizes or quantities are available?", a: "Every ladoo comes in 500 gm, 750 gm and 1 kg. Our Multi-Nutrition, Extra Dry Fruit, Gond-Poppy and Choco Hazelnut ladoos are also available in larger packs up to 5 kg." },
   { q: "Do you deliver everywhere in India?", a: "Yes." },
   { q: "How long does delivery take?", a: "Delivery typically takes 1–4 days." },
   { q: "How can I track my order?", a: "A tracking link will be provided once your order is dispatched." },
@@ -263,11 +300,12 @@ const ACCENTS = {
   rust: { bg: "#B65C3F", ring: "#B65C3F" },
 };
 
-function Ladoo({ size = 44, seed = 0 }) {
+function Ladoo({ size = 44, seed = 0, src = LADOO_IMAGE, alt = "EAT ONE ladoo" }) {
   return (
     <img
-      src={LADOO_IMAGE}
-      alt="EAT ONE ladoo"
+      src={src}
+      alt={alt}
+      loading="lazy"
       width={size}
       height={size}
       className="shrink-0 rounded-full object-cover"
@@ -630,7 +668,7 @@ export default function EatOneSite() {
         <div className="rounded-3xl p-6 md:p-9" style={{ background: CREAM_ALT }}>
           <div className="flex flex-col md:flex-row md:items-start gap-6 md:gap-10">
             <div className="flex items-center gap-4 md:w-72 shrink-0">
-              <Ladoo size={72} seed={activeProduct.id} />
+              <Ladoo size={activeProduct.image ? 112 : 72} seed={activeProduct.id} src={activeProduct.image || LADOO_IMAGE} alt={activeProduct.name} />
               <div>
                 <h3 className="eo-display text-xl font-semibold leading-tight">{activeProduct.name}</h3>
                 <p className="text-sm mt-1.5" style={{ color: MUTED }}>{activeProduct.blurb}</p>
@@ -648,7 +686,7 @@ export default function EatOneSite() {
                       className="flex flex-col items-center gap-2 rounded-2xl px-4 py-3.5 border-2 shrink-0 min-w-[104px] transition"
                       style={{ borderColor: isSelected ? accent.ring : "transparent", background: CREAM }}
                     >
-                      <Ladoo size={18 + i * 2.6} seed={activeProduct.id * 10 + i} />
+                      <Ladoo size={18 + i * 2.6} seed={activeProduct.id * 10 + i} src={activeProduct.image || LADOO_IMAGE} alt="" />
                       <span className="eo-mono text-xs font-semibold">{tier.quantity}</span>
                       {tier.minLadoos && (
                         <span className="text-[10px]" style={{ color: "#2A201677" }}>~{tier.minLadoos}-{tier.maxLadoos} pcs</span>
@@ -664,7 +702,7 @@ export default function EatOneSite() {
                   className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold"
                   style={{ color: "#CB6A35" }}
                 >
-                  {isExpanded ? <>Show fewer sizes <ChevronUp size={14} /></> : <>Show more sizes (up to 5 kg) <ChevronDown size={14} /></>}
+                  {isExpanded ? <>Show fewer sizes <ChevronUp size={14} /></> : <>Show more sizes (up to {activeProduct.prices[activeProduct.prices.length - 1].quantity}) <ChevronDown size={14} /></>}
                 </button>
               )}
 
@@ -895,7 +933,7 @@ export default function EatOneSite() {
                   <div className="space-y-3">
                     {cart.map((c) => (
                       <div key={c.key} className="flex items-center gap-3 rounded-xl p-3" style={{ background: CREAM_ALT }}>
-                        <Ladoo size={34} seed={c.productId} />
+                        <Ladoo size={34} seed={c.productId} src={products.find((p) => p.id === c.productId)?.image || LADOO_IMAGE} alt={c.productName} />
                         <div className="flex-1 min-w-0">
                           <div className="text-sm font-semibold truncate">{c.productName}</div>
                           <div className="eo-mono text-xs" style={{ color: "#2A201688" }}>{c.tierLabel} · ₹{c.price}</div>
