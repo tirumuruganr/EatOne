@@ -580,7 +580,7 @@ export default function EatOneSite() {
           One ladoo. <em className="eo-display-italic" style={{ color: SAGE_GREEN, fontStyle: "italic" }}>A daily ritual</em> of goodness.
         </h1>
         <p className="mt-5 max-w-xl mx-auto text-base md:text-lg" style={{ color: MUTED }}>
-          Hand-rolled in small batches with nuts, seeds and natural ingredients — four recipes, one honest habit.
+          Hand-rolled in small batches with nuts, seeds and natural ingredients — seven recipes, one honest habit.
         </p>
         <div className="mt-9"><HeroArt /></div>
         <button type="button" onClick={() => scrollToId("products")} className="mt-10 inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold text-white shadow-md" style={{ background: "#CB6A35" }}>
