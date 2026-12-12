@@ -57,3 +57,28 @@ begin
   return jsonb_build_object('invoice_id', v_invoice_id);
 end;
 $$;
+
+-- 6. Invoices: the clean sales record. One row per invoice, written by the website ONLY
+--    after the admin has approved the payment AND saved the courier tracking number.
+create table if not exists public.invoices (
+  invoice_no text primary key,
+  order_id text unique not null references public.orders(order_id),
+  customer_name text not null,
+  phone text not null,
+  address text,
+  pincode text,
+  location text,
+  items jsonb not null,
+  items_total numeric(10,2),
+  shipping_amount numeric(10,2),
+  total numeric(10,2) not null,
+  utr text,
+  paid_at timestamptz,
+  courier text,
+  tracking_id text,
+  shipped_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.invoices enable row level security;
+create index if not exists invoices_created_idx on public.invoices (created_at desc);

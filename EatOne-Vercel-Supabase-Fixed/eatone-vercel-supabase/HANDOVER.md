@@ -10,8 +10,9 @@ Written 12 December 2026. Everything you need to run, change and fix the website
 |---|---|---|
 | **Code** | GitHub: `tirumuruganr/EatOne`, folder `EatOne-Vercel-Supabase-Fixed/eatone-vercel-supabase` | The website, the admin page and the order system |
 | **Hosting** | Vercel, team **TIRU**, project **`eat-one4`** | Builds the code from GitHub and runs the website at **https://eat-one4.vercel.app** |
-| **Database** | Supabase (your project), table **`orders`** | Stores every order, payment, invoice number and tracking number |
-| **Settings / secrets** | Vercel → `eat-one4` → Settings → Environment Variables | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_PASSWORD`, optional `CRON_SECRET` |
+| **Database** | Supabase (your project) | Table **`orders`**: every order from the moment it is placed (needed for the Order ID and the admin lists). Table **`invoices`**: the clean sales record, one row per invoice, written **only after you approve the payment AND save the tracking number** |
+| **Admin login** | Google Cloud Console (an OAuth "client ID") | "Sign in with Google" on `/admin`, limited to the Gmail addresses in `ADMIN_EMAILS` |
+| **Settings / secrets** | Vercel → `eat-one4` → Settings → Environment Variables | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GOOGLE_CLIENT_ID`, `ADMIN_EMAILS`, optional `CRON_SECRET`. (`ADMIN_PASSWORD` only until Google login is set up) |
 
 Pages on the website:
 
@@ -19,7 +20,7 @@ Pages on the website:
 |---|---|---|
 | Shop | Customers | `https://eat-one4.vercel.app/` |
 | Track order | Customers | `https://eat-one4.vercel.app/track` |
-| Admin | **Only you** (password) | `https://eat-one4.vercel.app/admin` |
+| Admin | **Only your Google account(s)** | `https://eat-one4.vercel.app/admin` |
 
 **Important: eatone.store is a different website.** It runs from another Vercel account and has its own admin. This code is not on eatone.store. If you ever point eatone.store at `eat-one4` (Vercel → `eat-one4` → Settings → Domains → Add), that **replaces** the current eatone.store site. Decide which site you keep before doing that.
 
@@ -31,10 +32,19 @@ Other Vercel projects in the TIRU team (`eat-one3`, `eat-one-rw36`, `eatone-app`
 
 1. **Database upgrade.** Supabase → your project → **SQL Editor** → New query → paste everything from the file `supabase-migration-utr.sql` → **Run**. It adds the UTR and courier columns. It is safe to run twice and does not delete any order.
    *Do this before step 4, or new orders will fail.*
-2. **Admin password.** Vercel → `eat-one4` → Settings → Environment Variables → Add:
-   - Key: `ADMIN_PASSWORD`
-   - Value: a long password only you know (16+ characters, e.g. four random words and a number)
-   - Environments: Production (and Preview if you want to test previews)
+2. **Admin login with Google** (about 10 minutes, once):
+   1. Go to **https://console.cloud.google.com** and sign in with the owner's Google account. Create a project (top bar → project picker → **New project** → name it `EAT ONE` → Create).
+   2. Left menu → **Google Auth Platform** (also shown as "APIs & Services → OAuth consent screen"). Click **Get started**: App name `EAT ONE Admin`, support email = your Gmail → Audience **External** → contact email → agree → **Create**.
+   3. **Audience** page → under **Test users** → **Add users** → add every Gmail that should open the admin (e.g. the owner's). (Leaving the app in "Testing" is fine: only these test users can sign in at all, which is what you want.)
+   4. **Clients** page → **Create client** → Application type **Web application** → Name `EAT ONE admin` → **Authorized JavaScript origins** → **Add URI** → `https://eat-one4.vercel.app` (exactly this: https, no slash at the end; if you later move to eatone.store, also add `https://eatone.store`) → **Create**.
+   5. Copy the **Client ID** (ends with `.apps.googleusercontent.com`). You do NOT need the client secret.
+   6. Vercel → `eat-one4` → Settings → Environment Variables → add:
+      - `GOOGLE_CLIENT_ID` = the Client ID you copied
+      - `ADMIN_EMAILS` = the allowed Gmail addresses, separated by commas, e.g. `owner@gmail.com, helper@gmail.com`
+   7. Vercel → Deployments → latest → **⋯ → Redeploy**. Open `/admin`: you should see **Sign in with Google**.
+   8. Once Google login works, delete `ADMIN_PASSWORD` in Vercel (it is ignored anyway while Google login is on).
+
+   *Until you finish this, the admin page uses a password instead: add `ADMIN_PASSWORD` (a long password only you know) in the same Vercel screen. As soon as `GOOGLE_CLIENT_ID` and `ADMIN_EMAILS` exist, the password stops working and only Google sign-in is accepted.*
 3. **(Recommended) Keep-alive secret.** Same place, add `CRON_SECRET` with any random 20+ characters. Then only Vercel's scheduler can call the keep-alive (section 6). You never need to type it anywhere else.
 4. **Put the new code live.** GitHub → open
    `https://github.com/tirumuruganr/EatOne/compare/main...fix/restore-app-jsx`
@@ -63,12 +73,13 @@ Optional:
    (Optional: they can type the 12-digit UTR on the site instead. Status becomes **utr_submitted**.)
 
 ### Your side (admin)
-5. Open `/admin`, log in with `ADMIN_PASSWORD`.
+5. Open `/admin` → **Sign in with Google** with an allowed Gmail. (You stay signed in for about an hour; after that it asks again.)
 6. **Check the money arrived in YOUR bank / UPI app.** Same amount, around the same time. *Never approve from the screenshot alone; fake payment screenshots are a common scam.*
 7. Find the order under **Check payment screenshots** (or **UTR entered by customer**). Optionally type the UTR from the screenshot in the box (this stops anyone reusing the same payment). Tap **Approve payment & make invoice** → OK.
    - Order becomes **paid**, the next **Invoice No.** is created (`EO-INV-00001`, ...) and the **invoice PDF downloads**.
 8. Tap **Send invoice on WhatsApp** → chat opens with the customer → **attach the PDF you just downloaded** → send. (Websites cannot attach files to WhatsApp; this one step is manual.)
 9. Pack and ship. The order is now in **Ready to dispatch**. Tap **Add tracking** → choose the courier → type the tracking / AWB number → **Save**.
+   - **This is the moment the sale is written to the `invoices` table in Supabase**: invoice number, order ID, customer name, phone, address, pincode, location, each product with size, quantity, price and amount, shipping, total, UTR, payment date, courier, tracking number and ship date. Correcting the tracking later updates the same row (no duplicates).
 10. Tap **Send tracking on WhatsApp** → send. The customer can track on `/track` with their Order ID + phone.
 
 Re-download any invoice later: admin → **Find an order** → type the Order ID → **Download invoice PDF**.
@@ -86,7 +97,9 @@ Re-download any invoice later: admin → **Find an order** → type the Order ID
 ## 4. Rules that keep the system safe
 
 - Approve only after you see the money in your bank. The UTR/screenshot is the customer's claim, not proof.
-- Never share `SUPABASE_SERVICE_ROLE_KEY` or `ADMIN_PASSWORD` in chats or screenshots. They live only in Vercel.
+- Never share `SUPABASE_SERVICE_ROLE_KEY` in chats or screenshots. It lives only in Vercel.
+- Admin access = the Gmail addresses in `ADMIN_EMAILS`. To remove someone, delete their email there and **Redeploy**. Turn on **2-Step Verification** on those Google accounts (myaccount.google.com → Security).
+- Every admin action is checked on the server (Google's signature, your client ID, expiry, allowed email), so knowing the `/admin` address is not enough to get in.
 - Open `/admin` only on your own phone/computer. Tap **Log out** on shared devices.
 - Never put secrets in the code or in variables that start with `VITE_`.
 
@@ -154,7 +167,7 @@ Supabase's free plan pauses a project after about a week without activity. To pr
 
 ## 7. Monthly 10-minute check
 
-1. **Back up your orders.** Supabase → **Table Editor** → `orders` → **Export → CSV**. Save it in Google Drive. (The free plan has no automatic backups.)
+1. **Back up your data.** Supabase → **Table Editor** → `invoices` → **Export → CSV** (your sales record), and the same for `orders`. Save both in Google Drive. (The free plan has no automatic backups.)
 2. Supabase → Settings → **Usage**: database size (limit 500 MB; each order is about 1–2 KB, so it lasts for hundreds of thousands of orders).
 3. Vercel → `eat-one4` → Settings → **Cron Jobs**: the keep-alive ran recently.
 4. Open the shop, `/track` and `/admin` once to see they load.
@@ -167,8 +180,11 @@ Supabase's free plan pauses a project after about a week without activity. To pr
 | Problem | Likely cause | Fix |
 |---|---|---|
 | Customer: "Could not place order" | Supabase paused, or env variables missing | Supabase → Restore project. Vercel → Environment Variables → check `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` exist → Deployments → ⋯ → **Redeploy** |
-| Admin: "ADMIN_PASSWORD is not set" | Variable missing | Add it in Vercel (section 2, step 2) → Redeploy |
-| Admin: "Wrong admin password" | Typo, or you changed it | Check/replace it in Vercel → **Redeploy** (env changes only apply after a redeploy) |
+| Admin: "Admin login is not set up" | Neither Google nor password configured | Section 2, step 2 → Redeploy |
+| Admin: "This Google account is not allowed" | Gmail not in `ADMIN_EMAILS` | Add it (comma-separated) → **Redeploy** (env changes only apply after a redeploy) |
+| Google pop-up says **origin_mismatch** / "access blocked" | Site address not in the Google client, or Gmail not a test user | Google Cloud → Clients → your client → add the exact `https://...` address. Audience → Test users → add the Gmail |
+| No "Sign in with Google" button | Browser blocking Google, or no internet | Reload; try Chrome; turn off ad-blockers for the admin page |
+| Admin: "Wrong admin password" (password mode) | Typo, or you changed it | Check/replace `ADMIN_PASSWORD` in Vercel → Redeploy |
 | "UTR was already used for another order" | Same screenshot sent for two orders, or typo | Check the screenshot and your bank; don't approve a reused payment |
 | Shipping shows "To be confirmed" / order blocked | Box heavier than 2 kg | Customer splits the order or contacts you on WhatsApp |
 | Vercel deployment says **Error** after an edit | Broken quote/comma in your edit | Open the file on GitHub, compare with the previous version (History), fix. Live site keeps working meanwhile |
@@ -176,7 +192,7 @@ Supabase's free plan pauses a project after about a week without activity. To pr
 | Courier link stopped working | Courier changed its website | Update its `url` in `src/shared/couriers.js` |
 | You think the service-role key leaked | | Supabase → Project Settings → **API** → create/rotate the secret key → paste the new one into Vercel `SUPABASE_SERVICE_ROLE_KEY` → Redeploy |
 
-To change the admin password: Vercel → `ADMIN_PASSWORD` → Edit → new value → Save → Deployments → **Redeploy**.
+To add or remove an admin: Vercel → `ADMIN_EMAILS` → Edit → Save → Deployments → **Redeploy**. (If your Google app is in "Testing", also add a new admin as a test user in Google Cloud → Audience.)
 
 ---
 
@@ -194,12 +210,13 @@ To change the admin password: Vercel → `ADMIN_PASSWORD` → Edit → new value
 | `api/orders.js` | Save order (prices checked on server); admin order lists |
 | `api/payment.js` | Customer submits UTR (optional path) |
 | `api/invoice.js` | Admin approves payment → invoice number |
-| `api/ship.js` | Admin saves courier + tracking |
+| `api/ship.js` | Admin saves courier + tracking, then writes the `invoices` row |
+| `api/admin-config.js` | Tells the admin page whether to show Google sign-in or the password box |
 | `api/track.js` | Customer tracking lookup (Order ID + phone) |
 | `api/keepalive.js` | Daily keep-alive for Supabase |
-| `api/_lib.js` | Shared server helpers (database calls, admin password check) |
+| `api/_lib.js` | Shared server helpers (database calls, Google sign-in check, password fallback) |
 | `supabase-schema.sql` | Full database setup for a brand-new Supabase project |
-| `supabase-migration-utr.sql` | Upgrade for the existing database (section 2, step 1) |
+| `supabase-migration-utr.sql` | Upgrade for the existing database (section 2, step 1): UTR, courier and the `invoices` table |
 | `vercel.json` | Page routing, admin no-index, daily keep-alive schedule |
 | `public/` | Logo, fonts, signature, product photos, reel covers |
 

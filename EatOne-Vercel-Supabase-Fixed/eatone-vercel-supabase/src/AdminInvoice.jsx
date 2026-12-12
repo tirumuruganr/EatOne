@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { generateInvoicePDF } from "./generateInvoicePDF.js";
-import { getOrder, listOrders, confirmPayment, saveTracking } from "./orderApi.js";
+import { getOrder, listOrders, confirmPayment, saveTracking, getAdminConfig } from "./orderApi.js";
 import { COURIERS, findCourier, cleanTrackingId } from "./shared/couriers.js";
 import { FOUNDER_NAME } from "./shared/business.js";
 
@@ -11,8 +11,39 @@ const CREAM = "#F8F3E9";
 const rupees = (n) => `Rs.${Number(n || 0).toLocaleString("en-IN")}`;
 const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "-");
 
+// Google ID tokens last about 1 hour. Read the expiry/email inside the token (display only;
+// the server does the real check on every request).
+function tokenInfo(adminKey) {
+  if (!String(adminKey).startsWith("google:")) return null;
+  try {
+    const part = adminKey.slice(7).split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(part));
+    return { email: payload.email, exp: payload.exp * 1000 };
+  } catch { return null; }
+}
+
 function readKey() {
-  try { return sessionStorage.getItem("eo-admin-key") || ""; } catch { return ""; }
+  try {
+    const key = sessionStorage.getItem("eo-admin-key") || "";
+    const info = tokenInfo(key);
+    if (info && info.exp < Date.now() + 60000) { sessionStorage.removeItem("eo-admin-key"); return ""; }
+    return key;
+  } catch { return ""; }
+}
+
+function loadGoogleScript() {
+  return new Promise((resolve, reject) => {
+    if (window.google?.accounts?.id) return resolve();
+    const existing = document.getElementById("google-gsi");
+    if (existing) { existing.addEventListener("load", resolve); existing.addEventListener("error", reject); return; }
+    const s = document.createElement("script");
+    s.id = "google-gsi";
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
 }
 function writeKey(key) {
   try { key ? sessionStorage.setItem("eo-admin-key", key) : sessionStorage.removeItem("eo-admin-key"); } catch { /* ignore */ }
@@ -164,7 +195,7 @@ export default function AdminInvoice() {
       setMessage("");
       const saved = await saveTracking({ orderId: selected.orderId, courier: courierKey, trackingId: trackingInput }, adminKey);
       setSelected(saved);
-      setMessage(`Tracking saved for ${saved.orderId}. Now send it to the customer on WhatsApp.`);
+      setMessage(`Tracking saved for ${saved.orderId}${saved.invoiceRecordSaved ? ` and invoice ${saved.invoiceId} recorded in Supabase` : ""}. Now send the tracking to the customer on WhatsApp.`);
       refresh();
     } catch (error) {
       if (!handleAuthError(error)) setMessage(`Could not save tracking: ${error.message}`);
@@ -173,15 +204,70 @@ export default function AdminInvoice() {
     }
   };
 
+  const [authMode, setAuthMode] = useState(null); // "google" | "password" | "none"
+  const [googleClientId, setGoogleClientId] = useState(null);
+  const googleButtonRef = React.useRef(null);
+
   const handleAuthError = useCallback((error) => {
-    if (error?.status === 401) {
+    if (error?.status === 401 || error?.status === 403) {
       writeKey("");
       setAdminKey("");
-      setMessage("Wrong admin password. Please log in again.");
+      setMessage(error.message || "Please sign in again.");
       return true;
     }
     return false;
   }, []);
+
+  // Which login does the server expect?
+  useEffect(() => {
+    getAdminConfig()
+      .then((cfg) => { setAuthMode(cfg.mode); setGoogleClientId(cfg.googleClientId); })
+      .catch(() => setAuthMode("none"));
+  }, []);
+
+  // A password session can't be used once Google login is switched on
+  useEffect(() => {
+    if (authMode === "google" && adminKey && !adminKey.startsWith("google:")) { writeKey(""); setAdminKey(""); }
+  }, [authMode, adminKey]);
+
+  // Sign out automatically when the Google token expires (about 1 hour)
+  useEffect(() => {
+    const info = tokenInfo(adminKey);
+    if (!info) return undefined;
+    const t = setTimeout(() => { writeKey(""); setAdminKey(""); setMessage("Your session ended. Please sign in again."); }, Math.max(0, info.exp - Date.now() - 30000));
+    return () => clearTimeout(t);
+  }, [adminKey]);
+
+  // Show the "Sign in with Google" button on the login screen
+  useEffect(() => {
+    if (adminKey || authMode !== "google" || !googleClientId) return;
+    let cancelled = false;
+    loadGoogleScript()
+      .then(() => {
+        if (cancelled || !googleButtonRef.current) return;
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          auto_select: true,
+          callback: async ({ credential }) => {
+            const key = `google:${credential}`;
+            try {
+              setBusy("login");
+              setMessage("");
+              await listOrders("utr_submitted", key); // server checks the Google token + allowed emails
+              writeKey(key);
+              setAdminKey(key);
+            } catch (error) {
+              setMessage(error.message || "Could not sign in.");
+            } finally {
+              setBusy("");
+            }
+          },
+        });
+        window.google.accounts.id.renderButton(googleButtonRef.current, { theme: "outline", size: "large", text: "signin_with", shape: "pill" });
+      })
+      .catch(() => setMessage("Could not load Google sign-in. Check your internet connection and reload."));
+    return () => { cancelled = true; };
+  }, [adminKey, authMode, googleClientId]);
 
   const refresh = useCallback(async (key = adminKey) => {
     if (!key) return;
@@ -220,6 +306,7 @@ export default function AdminInvoice() {
   };
 
   const logout = () => {
+    try { window.google?.accounts?.id?.disableAutoSelect(); } catch { /* ignore */ }
     writeKey("");
     setAdminKey("");
     setSelected(null);
@@ -283,23 +370,47 @@ export default function AdminInvoice() {
   if (!adminKey) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4" style={{ background: CREAM, color: DARK }}>
-        <form onSubmit={login} className="w-full max-w-sm bg-white rounded-2xl p-6 shadow-sm">
-          <h1 className="text-xl font-bold">EAT ONE Admin</h1>
-          <p className="text-sm opacity-70 mt-1">Enter the admin password to manage orders and invoices.</p>
-          <input
-            type="password"
-            autoComplete="current-password"
-            className="w-full border rounded-lg p-3 mt-4"
-            placeholder="Admin password"
-            value={passwordInput}
-            onChange={(e) => setPasswordInput(e.target.value)}
-            aria-label="Admin password"
-          />
-          <button type="submit" disabled={!passwordInput || busy === "login"} className="w-full rounded-lg p-3 mt-3 text-white font-semibold disabled:opacity-50" style={{ background: DARK }}>
-            {busy === "login" ? "Checking…" : "Log in"}
-          </button>
+        <div className="w-full max-w-sm bg-white rounded-2xl p-6 shadow-sm">
+          <img src="/eatone-logo.png" alt="EAT ONE" className="h-10 object-contain" />
+          <h1 className="text-xl font-bold mt-3">Admin</h1>
+
+          {authMode === null && <p className="text-sm opacity-70 mt-2">Loading…</p>}
+
+          {authMode === "google" && (
+            <>
+              <p className="text-sm opacity-70 mt-1">Sign in with an approved Google account.</p>
+              <div ref={googleButtonRef} className="mt-4 min-h-[44px]" />
+              {busy === "login" && <p className="text-sm mt-2">Checking…</p>}
+            </>
+          )}
+
+          {authMode === "password" && (
+            <form onSubmit={login}>
+              <p className="text-sm opacity-70 mt-1">Enter the admin password.</p>
+              <p className="text-xs mt-1" style={{ color: "#B3261E" }}>Google sign-in is not set up yet (see HANDOVER.md).</p>
+              <input
+                type="password"
+                autoComplete="current-password"
+                className="w-full border rounded-lg p-3 mt-4"
+                placeholder="Admin password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                aria-label="Admin password"
+              />
+              <button type="submit" disabled={!passwordInput || busy === "login"} className="w-full rounded-lg p-3 mt-3 text-white font-semibold disabled:opacity-50" style={{ background: DARK }}>
+                {busy === "login" ? "Checking…" : "Log in"}
+              </button>
+            </form>
+          )}
+
+          {authMode === "none" && (
+            <p className="text-sm mt-3" style={{ color: "#B3261E" }}>
+              Admin login is not set up. Add GOOGLE_CLIENT_ID and ADMIN_EMAILS in Vercel (see HANDOVER.md).
+            </p>
+          )}
+
           {message && <p className="text-sm mt-3" style={{ color: "#B3261E" }}>{message}</p>}
-        </form>
+        </div>
       </div>
     );
   }
@@ -314,6 +425,7 @@ export default function AdminInvoice() {
             <button type="button" onClick={() => refresh()} className="rounded-full px-4 py-2 text-sm border bg-white" disabled={busy === "refresh"}>
               {busy === "refresh" ? "Loading…" : "Refresh"}
             </button>
+            {tokenInfo(adminKey)?.email && <span className="self-center text-xs opacity-70 hidden sm:inline">{tokenInfo(adminKey).email}</span>}
             <button type="button" onClick={logout} className="rounded-full px-4 py-2 text-sm border bg-white">Log out</button>
           </div>
         </div>

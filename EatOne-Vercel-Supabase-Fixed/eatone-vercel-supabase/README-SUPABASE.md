@@ -28,7 +28,8 @@ In Vercel Project Settings -> Environment Variables add:
 
 `SUPABASE_URL`
 `SUPABASE_SERVICE_ROLE_KEY`
-`ADMIN_PASSWORD`  (the password for the /admin page; pick a long one)
+`GOOGLE_CLIENT_ID` and `ADMIN_EMAILS`  (Google sign-in for /admin; see HANDOVER.md section 2)
+`ADMIN_PASSWORD`  (only until Google sign-in is set up)
 
 Use the values from your Supabase project. Add them for Production and Preview.
 
@@ -44,7 +45,7 @@ Redeploy after adding environment variables.
 3. Customer pays the shown amount by UPI (button on phones, QR code on computers).
 4. Customer enters the 12-digit UTR; `/api/payment` saves it (phone must match the order,
    one UTR can't be used twice). Status becomes `utr_submitted`.
-5. Admin opens `/admin`, logs in, sees "Payments to check", finds the UTR + amount in the bank app.
+5. Admin opens `/admin`, signs in with Google, sees the payments to check, finds the UTR + amount in the bank app.
 6. Admin taps "Approve payment & make invoice": `/api/invoice` marks it paid and creates the next
    sequential `EO-INV-xxxxx`; the invoice PDF (order ID, invoice number, products, shipping, total)
    downloads immediately.

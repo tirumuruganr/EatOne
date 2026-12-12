@@ -36,8 +36,17 @@ export async function submitUtr({ orderId, phone, utr }) {
 
 /* ---------------- Admin (needs the admin password) ---------------- */
 
+// adminKey is either "google:<Google ID token>" (Google sign-in) or the admin password.
 function adminHeaders(adminKey, extra = {}) {
+  if (String(adminKey).startsWith("google:")) {
+    return { Authorization: `Bearer ${adminKey.slice(7)}`, ...extra };
+  }
   return { "x-admin-key": adminKey, ...extra };
+}
+
+export async function getAdminConfig() {
+  const res = await fetch(`${API_BASE}/admin-config`);
+  return readJson(res);
 }
 
 export async function getOrder(orderId, adminKey) {
