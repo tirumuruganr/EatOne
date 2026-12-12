@@ -3,7 +3,8 @@
 import { timingSafeEqual, createHash } from "node:crypto";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+// Either the new secret key (sb_secret_...) or the legacy service_role key (eyJ...). Server only.
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
 export function supabaseConfigured() {
   return Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY);
@@ -15,7 +16,9 @@ export async function db(path, options = {}) {
     ...options,
     headers: {
       apikey: SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+      // Old-style service_role keys are JWTs (start with "eyJ") and also go in Authorization.
+      // New-style secret keys (sb_secret_...) are NOT JWTs and must only be sent as "apikey".
+      ...(SUPABASE_SERVICE_ROLE_KEY.startsWith("eyJ") ? { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` } : {}),
       "Content-Type": "application/json",
       ...(options.headers || {}),
     },

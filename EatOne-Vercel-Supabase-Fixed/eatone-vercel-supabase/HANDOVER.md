@@ -28,6 +28,19 @@ Other Vercel projects in the TIRU team (`eat-one3`, `eat-one-rw36`, `eatone-app`
 
 ---
 
+## 1A. Costs (checked 12 Dec 2026)
+
+| Service | Plan | Cost | Notes |
+|---|---|---|---|
+| GitHub | Free | ₹0 | Private repositories are free |
+| Supabase | Free | ₹0 | 500 MB database (hundreds of thousands of orders). Commercial use allowed. Pauses after ~7 quiet days; the daily keep-alive prevents this |
+| Google sign-in (Cloud Console) | Free | ₹0 | No billing account or card needed. Skip any "free trial" banner |
+| **Vercel** | **Pro** | **US$20/month per member who deploys** (charged in dollars on a card; the rupee amount depends on the exchange rate) | **Vercel's free Hobby plan is for personal, non-commercial use only. A shop is commercial, so Vercel's terms require Pro.** Pro includes US$20/month of usage credit, which is far more than this site needs |
+
+So the honest running cost is **about US$20/month for Vercel**, everything else free. (A free host that allows commercial use, such as Cloudflare, is possible but needs the `/api` code converted; not done.)
+
+---
+
 ## 2. Go-live checklist (do once, in this order)
 
 1. **Database upgrade.** Supabase → your project → **SQL Editor** → New query → paste everything from the file `supabase-migration-utr.sql` → **Run**. It adds the UTR and courier columns. It is safe to run twice and does not delete any order.
@@ -190,9 +203,60 @@ Supabase's free plan pauses a project after about a week without activity. To pr
 | Vercel deployment says **Error** after an edit | Broken quote/comma in your edit | Open the file on GitHub, compare with the previous version (History), fix. Live site keeps working meanwhile |
 | A photo doesn't show | Wrong file name or folder | File names are case-sensitive: `wedding-glow.jpg` ≠ `Wedding-Glow.JPG` |
 | Courier link stopped working | Courier changed its website | Update its `url` in `src/shared/couriers.js` |
-| You think the service-role key leaked | | Supabase → Project Settings → **API** → create/rotate the secret key → paste the new one into Vercel `SUPABASE_SERVICE_ROLE_KEY` → Redeploy |
+| You think the Supabase key leaked | | Supabase → Project Settings → **API Keys** → create a new **secret key** → paste it into Vercel `SUPABASE_SERVICE_ROLE_KEY` → Redeploy → delete the old key in Supabase |
 
 To add or remove an admin: Vercel → `ADMIN_EMAILS` → Edit → Save → Deployments → **Redeploy**. (If your Google app is in "Testing", also add a new admin as a test user in Google Cloud → Audience.)
+
+---
+
+## 8A. Moving everything to the owner's own accounts (fresh setup)
+
+Use this to run the site entirely from the owner's GitHub, Supabase, Vercel and Google accounts. About 45 minutes. Do the steps in order.
+
+**What you need:** the file `eatone-website.zip` (the clean project; also downloadable from GitHub, see step 1), and the owner's Gmail.
+
+### Step 1: GitHub (the code)
+1. Owner signs up / logs in at **github.com** (free).
+2. Top right **+** → **New repository** → name `eatone-website` → **Private** → do not add README → **Create repository**.
+3. On the empty repository page click **uploading an existing file**.
+4. Unzip `eatone-website.zip` on the computer. Open the `eatone-website` folder, select **everything inside it** (folders `api`, `public`, `src` and all files) and drag it into the GitHub page. Wait until every file is listed → **Commit changes**.
+   - Check: the repository's top level must show `package.json`, `index.html`, `vercel.json` and the folders `api`, `public`, `src` (not one extra folder around them).
+   - Where the code lives today (if you need to download it again): `github.com/tirumuruganr/EatOne`, branch **`fix/restore-app-jsx`**, folder `EatOne-Vercel-Supabase-Fixed/eatone-vercel-supabase`. On GitHub: **Code → Download ZIP** with that branch selected.
+
+### Step 2: Supabase (the database)
+1. Owner signs up at **supabase.com** (free) → **New project** → name `eatone` → set a strong database password (save it in a password manager) → Region **Mumbai** (closest to customers) → Create. Wait ~2 minutes.
+2. **SQL Editor** → New query → paste **all** of `supabase-schema.sql` → **Run**. (For a fresh project use `supabase-schema.sql`, NOT the migration file.)
+3. **Continue the old numbering** so invoice numbers never repeat. In the OLD Supabase run:
+   `select max(order_id) as last_order, max(invoice_id) as last_invoice from orders;`
+   Suppose it shows `EO-ORD-00125` and `EO-INV-00090`. In the NEW Supabase run (with your numbers):
+   `select setval('public.order_number_seq', 125); select setval('public.invoice_number_seq', 90);`
+   The next order becomes EO-ORD-00126 and the next invoice EO-INV-00091.
+4. Keep the OLD project as an archive: export its `orders` (and `invoices`, if it has it) to CSV first (Table Editor → Export).
+5. NEW project → **Project Settings → API Keys**: copy the **Project URL** (`https://xxxx.supabase.co`) and a **Secret key** (`sb_secret_...`; click "Create new secret key" if none). The code accepts the new secret key and the older `service_role` key.
+
+### Step 3: Vercel (the website)
+1. Owner signs up at **vercel.com** with **Continue with GitHub** (same GitHub account as step 1). Choose **Pro** for a business (see section 1A).
+2. **Add New → Project** → find `eatone-website` → **Import**. Framework: **Vite** (auto). Root Directory: `./`. Leave build settings as they are.
+3. Open **Environment Variables** on the same screen and add:
+   - `SUPABASE_URL` = Project URL from step 2.5
+   - `SUPABASE_SERVICE_ROLE_KEY` = the secret key from step 2.5
+   - `ADMIN_EMAILS` = owner's Gmail (comma-separate more)
+   - `CRON_SECRET` = any random 20+ characters
+   - (`GOOGLE_CLIENT_ID` comes in step 4; you can add `ADMIN_PASSWORD` now so admin works until then)
+4. **Deploy**. Note the address it gives, e.g. `https://eatone-website.vercel.app`.
+
+### Step 4: Google sign-in for admin
+Follow section 2, step 2, but in **Authorized JavaScript origins** use the NEW address from step 3.4. Then add `GOOGLE_CLIENT_ID` in Vercel → Deployments → **Redeploy**.
+
+### Step 5: Point things at the new address
+1. In the new GitHub repo edit `index.html`: replace both `https://eat-one4.vercel.app` (in `og:image` and `og:url`) with your new address → Commit. (These make WhatsApp/Instagram link previews work.)
+2. Check `src/shared/business.js` (UPI ID, WhatsApp, FSSAI).
+3. **Custom domain (optional):** Vercel → Project → Settings → **Domains** → add e.g. `eatone.store`, follow the DNS instructions. eatone.store is currently used by another Vercel account; it must be removed there first, which takes that site offline. Add the domain to the Google client's JavaScript origins and update `index.html` too.
+
+### Step 6: Test, then switch off the old setup
+1. Place one real order → pay → send screenshot → approve in `/admin` → add tracking → check the `invoices` table in Supabase → open `/track`.
+2. Visit `https://<new address>/api/keepalive` once: `{"ok":false}` is correct when `CRON_SECRET` is set; Vercel → Settings → **Cron Jobs** shows the daily job.
+3. When the new site works, delete the old Vercel projects and update links in your Instagram bio and WhatsApp business profile.
 
 ---
 
