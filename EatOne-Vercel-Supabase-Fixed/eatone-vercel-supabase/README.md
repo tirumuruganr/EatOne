@@ -1,4 +1,7 @@
-# EAT ONE — local setup
+# EAT ONE
+
+**Start here: [HANDOVER.md](HANDOVER.md)**: how the website works, the go-live checklist, and how to change prices, shipping, UPI and more yourself.
+
 
 ## Requirements
 - Node.js 18+ installed (check with `node -v`)

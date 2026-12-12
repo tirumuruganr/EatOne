@@ -12,7 +12,7 @@ const BROWN = [42, 32, 22];
 const GREEN = [63, 109, 62];
 
 const BRAND_TAGLINE = "Healthy Delight Everyday";
-const FSSAI_NUMBER = "21226008002884";
+import { FSSAI_NUMBER } from "./shared/business.js"; // edit it in src/shared/business.js
 
 // ============================================================
 // LOAD FILE AS BASE64

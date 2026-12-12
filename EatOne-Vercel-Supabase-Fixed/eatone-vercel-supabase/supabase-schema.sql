@@ -6,15 +6,25 @@ create table if not exists public.orders (
   order_id text unique not null default ('EO-ORD-' || lpad(nextval('public.order_number_seq')::text, 5, '0')),
   customer jsonb not null,
   items jsonb not null,
+  items_total numeric(10,2),
   shipping_amount numeric(10,2) not null default 0,
   total numeric(10,2) not null default 0,
-  payment_status text not null default 'pending',
+  payment_status text not null default 'pending'
+    constraint orders_payment_status_check check (payment_status in ('pending', 'utr_submitted', 'paid')),
+  utr text,
+  utr_submitted_at timestamptz,
   invoice_id text unique,
+  courier text,
+  tracking_id text,
+  shipped_at timestamptz,
   created_at timestamptz not null default now(),
   paid_at timestamptz
 );
 
 alter table public.orders enable row level security;
+
+create unique index if not exists orders_utr_unique on public.orders (utr) where utr is not null;
+create index if not exists orders_payment_status_idx on public.orders (payment_status, created_at desc);
 
 create or replace function public.mark_order_paid_and_invoice(p_order_id text)
 returns jsonb
@@ -47,3 +57,28 @@ begin
   return jsonb_build_object('invoice_id', v_invoice_id);
 end;
 $$;
+
+-- 6. Invoices: the clean sales record. One row per invoice, written by the website ONLY
+--    after the admin has approved the payment AND saved the courier tracking number.
+create table if not exists public.invoices (
+  invoice_no text primary key,
+  order_id text unique not null references public.orders(order_id),
+  customer_name text not null,
+  phone text not null,
+  address text,
+  pincode text,
+  location text,
+  items jsonb not null,
+  items_total numeric(10,2),
+  shipping_amount numeric(10,2),
+  total numeric(10,2) not null,
+  utr text,
+  paid_at timestamptz,
+  courier text,
+  tracking_id text,
+  shipped_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.invoices enable row level security;
+create index if not exists invoices_created_idx on public.invoices (created_at desc);
