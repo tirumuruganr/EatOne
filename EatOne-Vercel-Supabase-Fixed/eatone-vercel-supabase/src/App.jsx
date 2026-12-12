@@ -81,7 +81,7 @@ function saveOrder(order) {
 
 const DEFAULT_VISIBLE_TIERS = 3; // show 500g/750g/1kg by default, rest behind "show more sizes"
 
-const ORBIT_INGREDIENTS = ["Almonds", "Flax Seeds", "Sunflower Seeds", "Cashews", "Hazelnuts", "Pumpkin Seeds", "Walnuts"];
+const ORBIT_INGREDIENTS = ["Almonds", "Flax Seeds", "Sunflower Seeds", "Rolled Oats", "Cashews", "Hazelnuts", "Pumpkin Seeds", "Walnuts"];
 
 const benefits = [
   { icon: Flame, title: "Energy", text: "Slow-release fuel from nuts and jaggery — no sugar crash by 4pm." },
@@ -409,8 +409,10 @@ export default function EatOneSite() {
         .eo-float { animation: eo-float 5.5s ease-in-out infinite; will-change: transform; }
         .eo-hop { animation: eo-hop 0.55s ease-out 1; }
         .eo-pop { animation: eo-pop 0.4s ease-out 1; }
+        @keyframes eo-crossfade { 0%, 38% { opacity: 0; } 50%, 88% { opacity: 1; } 100% { opacity: 0; } }
+        .eo-crossfade { opacity: 0; animation: eo-crossfade 12s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) {
-          .eo-float, .eo-hop, .eo-pop, [style*="orbit-spin"], .nutrient-revolving > * { animation: none !important; }
+          .eo-float, .eo-hop, .eo-pop, .eo-crossfade, [style*="orbit-spin"], .nutrient-revolving > * { animation: none !important; }
         }
         html, body { overflow-x: hidden; max-width: 100%; }
       `}</style>
@@ -648,8 +650,10 @@ export default function EatOneSite() {
           Nothing artificial. Nothing hidden. Just the things grandma would approve of.
         </p>
         <div className="relative mt-14 mx-auto flex items-center justify-center" style={{ width: "min(80vw, 420px)", height: "min(80vw, 420px)" }}>
-          <div className="h-72 w-72 md:h-96 md:w-96 rounded-full overflow-hidden shadow-lg">
+          <div className="relative h-72 w-72 md:h-96 md:w-96 rounded-full overflow-hidden shadow-lg">
             <img src={BOWL_IMAGE} alt="Bowl of EAT ONE ladoos" className="h-full w-full object-cover" />
+            {/* Granola bowl slowly fades in and out over the ladoo bowl (stays hidden if "reduce motion" is on) */}
+            <img src="/products/granola.jpg" alt="Bowl of EAT ONE granola" loading="lazy" className="eo-crossfade absolute inset-0 h-full w-full object-cover" />
           </div>
           {ORBIT_INGREDIENTS.map((name, i) => {
             const duration = 28;
