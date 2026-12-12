@@ -145,6 +145,7 @@ function Ladoo({ size = 44, seed = 0, src = LADOO_IMAGE, alt = "EAT ONE ladoo" }
       alt={alt}
       loading="lazy"
       onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
+      onLoad={(e) => { e.currentTarget.style.visibility = "visible"; }}
       width={size}
       height={size}
       className="shrink-0 rounded-full object-cover"
