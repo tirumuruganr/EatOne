@@ -2,30 +2,60 @@ const API_BASE = "/api";
 
 async function readJson(res) {
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.details || data?.error || `Request failed (${res.status})`);
+  if (!res.ok) {
+    const error = new Error(data?.error || `Request failed (${res.status})`);
+    error.status = res.status;
+    throw error;
+  }
   return data;
 }
 
-export async function createOrder(order) {
+/* ---------------- Customer ---------------- */
+
+// Only product IDs, sizes and quantities are sent; the server works out prices and the total.
+export async function createOrder({ customer, cart }) {
   const res = await fetch(`${API_BASE}/orders`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(order),
+    body: JSON.stringify({
+      customer,
+      cart: cart.map((c) => ({ productId: c.productId, tierLabel: c.tierLabel, qty: c.qty })),
+    }),
   });
   return readJson(res);
 }
 
-export async function getOrder(orderId) {
+export async function submitUtr({ orderId, phone, utr }) {
+  const res = await fetch(`${API_BASE}/payment`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderId, phone, utr }),
+  });
+  return readJson(res);
+}
+
+/* ---------------- Admin (needs the admin password) ---------------- */
+
+function adminHeaders(adminKey, extra = {}) {
+  return { "x-admin-key": adminKey, ...extra };
+}
+
+export async function getOrder(orderId, adminKey) {
   const id = encodeURIComponent(orderId.trim());
-  const res = await fetch(`${API_BASE}/orders?orderId=${id}`);
+  const res = await fetch(`${API_BASE}/orders?orderId=${id}`, { headers: adminHeaders(adminKey) });
   if (res.status === 404) return null;
   return readJson(res);
 }
 
-export async function confirmPayment(orderId) {
+export async function listOrders(status, adminKey) {
+  const res = await fetch(`${API_BASE}/orders?status=${encodeURIComponent(status)}`, { headers: adminHeaders(adminKey) });
+  return (await readJson(res)).orders || [];
+}
+
+export async function confirmPayment(orderId, adminKey) {
   const res = await fetch(`${API_BASE}/invoice`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: adminHeaders(adminKey, { "Content-Type": "application/json" }),
     body: JSON.stringify({ orderId }),
   });
   return readJson(res);

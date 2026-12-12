@@ -6,15 +6,22 @@ create table if not exists public.orders (
   order_id text unique not null default ('EO-ORD-' || lpad(nextval('public.order_number_seq')::text, 5, '0')),
   customer jsonb not null,
   items jsonb not null,
+  items_total numeric(10,2),
   shipping_amount numeric(10,2) not null default 0,
   total numeric(10,2) not null default 0,
-  payment_status text not null default 'pending',
+  payment_status text not null default 'pending'
+    constraint orders_payment_status_check check (payment_status in ('pending', 'utr_submitted', 'paid')),
+  utr text,
+  utr_submitted_at timestamptz,
   invoice_id text unique,
   created_at timestamptz not null default now(),
   paid_at timestamptz
 );
 
 alter table public.orders enable row level security;
+
+create unique index if not exists orders_utr_unique on public.orders (utr) where utr is not null;
+create index if not exists orders_payment_status_idx on public.orders (payment_status, created_at desc);
 
 create or replace function public.mark_order_paid_and_invoice(p_order_id text)
 returns jsonb

@@ -1,7 +1,12 @@
-import React, { useState, useMemo, useRef } from "react";
-import { createOrder } from "./orderApi.js";
+import React, { useState, useMemo, useRef, useEffect } from "react";
+import QRCode from "qrcode";
+import { createOrder, submitUtr } from "./orderApi.js";
 import {
-  Leaf, Flame, Heart, Sparkles, Check, Plus, Minus, X,
+  products, getShippingWeight, isMetroPincode, calculateDeliveryCharge,
+  parseTierGrams, inferRegionFromPincode,
+} from "./shared/catalog.js";
+import {
+  Leaf, Flame, Heart, Sparkles, Check, Plus, Minus, X, Copy,
   MessageCircle, ChevronDown, ChevronUp, ShoppingBag, Nut, Phone, MapPin, ShieldCheck, Play, ArrowRight, Star, Menu
 } from "lucide-react";
 
@@ -15,255 +20,28 @@ const BRAND_LOGO = "/eatone-logo.png"; // served from public/, so it never break
 const LADOO_IMAGE = "https://eatone.vercel.app/assets/ladoo-real-BUc1IaPf.png";
 const BOWL_IMAGE = "https://eatone.vercel.app/assets/ladoo-bowl-D35IW5oU.jpg";
 const FSSAI_NUMBER = "21226008002884";
+// UPI account that receives payments. Taken from eatone.store's payment settings; CHECK before going live.
+const UPI_ID = "manishashetty279@oksbi";
+const UPI_PAYEE_NAME = "Manisha Shetty";
 
-/* ------------------------------------------------------------------
-   PRODUCT DATA (from your backend)
-------------------------------------------------------------------- */
-/* ------------------------------------------------------------------
-   DELIVERY CHARGES
-------------------------------------------------------------------- */
-const deliveryCharges = {
-  bangalore: { "1kg": 80, "1.5kg": 120, "2kg": 160 },
-  karnataka: { "1kg": 120, "1.5kg": 160, "2kg": 200 },
-  southIndia: { "1kg": 140, "1.5kg": 180, "2kg": 220 },
-  northIndiaMetro: { "1kg": 260, "1.5kg": 350, "2kg": null },
-  northIndiaGeneral: { "1kg": 330, "1.5kg": 430, "2kg": null },
-};
-
-const REGIONS = [
-  { key: "bangalore", label: "Bangalore" },
-  { key: "karnataka", label: "Karnataka (outside Bangalore)" },
-  { key: "southIndia", label: "South India" },
-  { key: "northIndiaMetro", label: "North India Metro (Mumbai/Delhi/Kolkata/Pune/Ahmedabad)" },
-  { key: "northIndiaGeneral", label: "North India (other)" },
-];
-
-// North India Metro PIN code prefixes
-const metroPincodePrefixes = {
-  mumbai: ["400"],
-  delhi: ["110"],
-  kolkata: ["700"],
-  pune: ["411"],
-  ahmedabad: ["380"],
-};
-
-// Get billable shipping weight band. Regions with a dedicated "500gm" rate get a finer band;
-// regions without one keep 500g-950g grouped into the "1kg" band.
-function getShippingWeight(ladooWeightInGrams) {
-  const grams = Number(ladooWeightInGrams);
-  if (!Number.isFinite(grams) || grams <= 0) {
-    throw new Error("Invalid order weight");
-  }
-
-  // Shipping slab rules:
-  // 500g–950g => 1kg
-  // 951g–1450g => 1.5kg
-  // 1451g–2000g => 2kg
-  if (grams <= 950) return "1kg";
-  if (grams <= 1450) return "1.5kg";
-  if (grams <= 2000) return "2kg";
-
-  throw new Error("Order weight exceeds configured shipping slabs");
+function upiLink(order) {
+  const params = new URLSearchParams({
+    pa: UPI_ID,
+    pn: UPI_PAYEE_NAME,
+    am: Number(order.total).toFixed(2),
+    cu: "INR",
+    tn: `EAT ONE ${order.orderId}`,
+  });
+  return `upi://pay?${params.toString()}`;
 }
 
-// Check if PIN code belongs to a North India Metro city
-function isMetroPincode(pincode) {
-  const pin = String(pincode || "").trim();
-  return pin.startsWith("400") || // Mumbai
-         pin.startsWith("110") || // Delhi
-         pin.startsWith("700") || // Kolkata
-         pin.startsWith("411") || // Pune
-         pin.startsWith("380");   // Ahmedabad
+function loadSavedOrder() {
+  try { return JSON.parse(sessionStorage.getItem("eo-placed-order") || "null"); } catch { return null; }
+}
+function saveOrder(order) {
+  try { order ? sessionStorage.setItem("eo-placed-order", JSON.stringify(order)) : sessionStorage.removeItem("eo-placed-order"); } catch { /* storage unavailable */ }
 }
 
-// Calculate delivery charge
-function calculateDeliveryCharge({ ladooWeightInGrams, pincode, region }) {
-  let deliveryRegion = region;
-  // Override North India General if PIN belongs to Metro
-  if (region === "northIndiaGeneral" && isMetroPincode(pincode)) {
-    deliveryRegion = "northIndiaMetro";
-  }
-  const hasFiveHundredGramTier = deliveryCharges[deliveryRegion]?.["500gm"] !== undefined;
-  const shippingWeight = getShippingWeight(ladooWeightInGrams, hasFiveHundredGramTier);
-  const deliveryCharge = deliveryCharges[deliveryRegion]?.[shippingWeight];
-  if (deliveryCharge === undefined) {
-    throw new Error("Invalid delivery region");
-  }
-  if (deliveryCharge === null) {
-    throw new Error(`Delivery charge not configured for ${deliveryRegion} - ${shippingWeight}`);
-  }
-  return { ladooWeight: ladooWeightInGrams, shippingWeight, deliveryRegion, deliveryCharge };
-}
-
-// Parse a tier label like "500 gm" / "1.5 kg" into grams
-function parseTierGrams(label) {
-  const match = label.trim().match(/^([\d.]+)\s*(gm|kg)$/i);
-  if (!match) return 0;
-  const value = parseFloat(match[1]);
-  return match[2].toLowerCase() === "kg" ? value * 1000 : value;
-}
-
-// Infer delivery region automatically from a PIN code (standard Indian postal prefixes)
-function inferRegionFromPincode(pincode) {
-  const pin = String(pincode || "").replace(/\D/g, "").slice(0, 6);
-  if (pin.length !== 6) return null;
-
-  const first3 = Number(pin.slice(0, 3));
-  const first2 = Number(pin.slice(0, 2));
-
-  if (pin.startsWith("560")) return "bangalore";
-  if (first3 >= 560 && first3 <= 591) return "karnataka";
-
-  // Tamil Nadu: 600000–669999 (635601 included)
-  if (first2 >= 60 && first2 <= 66) return "southIndia";
-  // Andhra Pradesh / Telangana
-  if (first2 >= 50 && first2 <= 53) return "southIndia";
-  // Kerala
-  if (first2 >= 67 && first2 <= 69) return "southIndia";
-
-  if (isMetroPincode(pin)) return "northIndiaMetro";
-  return "northIndiaGeneral";
-}
-
-const products = [
-  {
-    id: 1,
-    name: "Multi-Nutrition Ladoo",
-    blurb: "Our everyday recipe — almonds, cashews, pistachios, dates and seeds, hand-rolled fresh.", // placeholder copy, edit freely
-    accent: "terracotta",
-    prices: [
-      { quantity: "500 gm", price: 699, minLadoos: 33, maxLadoos: 35 },
-      { quantity: "750 gm", price: 1049, minLadoos: 51, maxLadoos: 54 },
-      { quantity: "1 kg", price: 1349, minLadoos: 66, maxLadoos: 70 },
-      { quantity: "1.5 kg", price: 1999, minLadoos: 99, maxLadoos: 105 },
-      { quantity: "2 kg", price: 2649, minLadoos: 132, maxLadoos: 140 },
-      { quantity: "2.5 kg", price: 3349, minLadoos: 165, maxLadoos: 175 },
-      { quantity: "3 kg", price: 3999, minLadoos: 198, maxLadoos: 210 },
-      { quantity: "3.5 kg", price: 4649, minLadoos: 231, maxLadoos: 245 },
-      { quantity: "4 kg", price: 5349, minLadoos: 264, maxLadoos: 280 },
-      { quantity: "4.5 kg", price: 5999, minLadoos: 297, maxLadoos: 315 },
-      { quantity: "5 kg", price: 6699, minLadoos: 330, maxLadoos: 350 },
-    ],
-  },
-  {
-    id: 2,
-    name: "Multi-Nutrition Ladoo (Extra Dry Fruit)",
-    blurb: "The same daily blend, loaded with an extra handful of premium dry fruit.", // placeholder copy, edit freely
-    accent: "sage",
-    prices: [
-      { quantity: "500 gm", price: 799, minLadoos: 33, maxLadoos: 35 },
-      { quantity: "750 gm", price: 1199, minLadoos: 51, maxLadoos: 54 },
-      { quantity: "1 kg", price: 1549, minLadoos: 66, maxLadoos: 70 },
-      { quantity: "1.5 kg", price: 2299, minLadoos: 99, maxLadoos: 105 },
-      { quantity: "2 kg", price: 3049, minLadoos: 132, maxLadoos: 140 },
-      { quantity: "2.5 kg", price: 3849, minLadoos: 165, maxLadoos: 175 },
-      { quantity: "3 kg", price: 4599, minLadoos: 198, maxLadoos: 210 },
-      { quantity: "3.5 kg", price: 5399, minLadoos: 231, maxLadoos: 245 },
-      { quantity: "4 kg", price: 6149, minLadoos: 264, maxLadoos: 280 },
-      { quantity: "4.5 kg", price: 6949, minLadoos: 297, maxLadoos: 315 },
-      { quantity: "5 kg", price: 7699, minLadoos: 330, maxLadoos: 350 },
-    ],
-  },
-  {
-    id: 3,
-    name: "Post-Partum Gond-Poppy Ladoo",
-    blurb: "A traditional recovery recipe with edible gum (gond), poppy seeds, ghee and warming spices, for new mothers.", // placeholder copy, edit freely
-    accent: "rust",
-    prices: [
-      { quantity: "500 gm", price: 899, minLadoos: 33, maxLadoos: 35 },
-      { quantity: "750 gm", price: 1299, minLadoos: 51, maxLadoos: 54 },
-      { quantity: "1 kg", price: 1699, minLadoos: 66, maxLadoos: 70 },
-      { quantity: "1.5 kg", price: 2499, minLadoos: 99, maxLadoos: 105 },
-      { quantity: "2 kg", price: 3349, minLadoos: 132, maxLadoos: 140 },
-      { quantity: "2.5 kg", price: 4199, minLadoos: 165, maxLadoos: 175 },
-      { quantity: "3 kg", price: 5049, minLadoos: 198, maxLadoos: 210 },
-      { quantity: "3.5 kg", price: 5899, minLadoos: 231, maxLadoos: 245 },
-      { quantity: "4 kg", price: 6749, minLadoos: 264, maxLadoos: 280 },
-      { quantity: "4.5 kg", price: 7599, minLadoos: 297, maxLadoos: 315 },
-      { quantity: "5 kg", price: 8449, minLadoos: 330, maxLadoos: 350 },
-    ],
-  },
-  {
-    id: 4,
-    name: "Choco Hazelnut Sugar-Free Ladoo",
-    image: "/products/chocolate-hazelnut-sugar-free.jpg",
-    blurb: "Our indulgent one — roasted hazelnuts and cocoa, for when you want dessert that still does you good.", // placeholder copy, edit freely
-    accent: "terracotta",
-    prices: [
-      { quantity: "500 gm", price: 949 },
-      { quantity: "750 gm", price: 1429 },
-      { quantity: "1 kg", price: 1799 },
-      { quantity: "1.5 kg", price: 2699, minLadoos: 99, maxLadoos: 105 },
-      { quantity: "2 kg", price: 3599, minLadoos: 132, maxLadoos: 140 },
-      { quantity: "2.5 kg", price: 4499, minLadoos: 165, maxLadoos: 175 },
-      { quantity: "3 kg", price: 5399, minLadoos: 198, maxLadoos: 210 },
-      { quantity: "3.5 kg", price: 6299, minLadoos: 231, maxLadoos: 245 },
-      { quantity: "4 kg", price: 7199, minLadoos: 264, maxLadoos: 280 },
-      { quantity: "4.5 kg", price: 8099, minLadoos: 297, maxLadoos: 315 },
-      { quantity: "5 kg", price: 8999, minLadoos: 330, maxLadoos: 350 },
-    ],
-  },
-  {
-    id: 5,
-    name: "Hair Care Aliv Seed Ladoo",
-    image: "/products/hair-care-aliv-seed.jpg",
-    blurb: "Aliv (garden cress), flax, pumpkin and sesame seeds with almonds, walnuts, dates and warming spices.",
-    accent: "sage",
-    prices: [
-      { quantity: "500 gm", price: 799, minLadoos: 33, maxLadoos: 35 },
-      { quantity: "750 gm", price: 1199, minLadoos: 51, maxLadoos: 54 },
-      { quantity: "1 kg", price: 1549, minLadoos: 66, maxLadoos: 70 },
-    ],
-  },
-  {
-    id: 6,
-    name: "Thyroid Wellness Ladoo",
-    image: "/products/thyroid-wellness.jpg",
-    blurb: "Brazil nuts with flax, pumpkin and sunflower seeds, almonds, walnuts, makhana and dates — handcrafted in small batches.",
-    accent: "rust",
-    prices: [
-      { quantity: "500 gm", price: 899 },
-      { quantity: "750 gm", price: 1349 },
-      { quantity: "1 kg", price: 1699 },
-    ],
-  },
-  {
-    id: 7,
-    name: "Wedding Glow Ladoo",
-    image: "/products/wedding-glow.jpg",
-    blurb: "A nourishing blend of aliv, black sesame and flax seeds with almonds, walnuts, makhana and dates.",
-    accent: "terracotta",
-    prices: [
-      { quantity: "500 gm", price: 899, minLadoos: 33, maxLadoos: 35 },
-      { quantity: "750 gm", price: 1349, minLadoos: 51, maxLadoos: 54 },
-      { quantity: "1 kg", price: 1699, minLadoos: 66, maxLadoos: 70 },
-    ],
-  },
-  {
-    id: 8,
-    name: "Weight-Management Granola",
-    image: "/products/granola.jpg",
-    blurb: "Homemade granola with oats, seeds, nuts and honey — enjoy it with milk, curd, yogurt or a smoothie bowl.",
-    accent: "sage",
-    prices: [
-      { quantity: "500 gm", price: 699 },
-      { quantity: "750 gm", price: 1049 },
-      { quantity: "1 kg", price: 1349 },
-    ],
-  },
-  {
-    id: 9,
-    name: "Biotin Powder",
-    image: "/products/biotin-powder.jpg",
-    blurb: "A finely ground blend of premium nuts, seeds and dry fruits — no added sugar or jaggery, no preservatives.",
-    accent: "rust",
-    prices: [
-      { quantity: "500 gm", price: 899 },
-      { quantity: "750 gm", price: 1349 },
-      { quantity: "1 kg", price: 1749 },
-    ],
-  },
-];
 
 const DEFAULT_VISIBLE_TIERS = 3; // show 500g/750g/1kg by default, rest behind "show more sizes"
 
@@ -374,7 +152,15 @@ export default function EatOneSite() {
   const [selectedTier, setSelectedTier] = useState({});
   const [expandedSizes, setExpandedSizes] = useState({});
   const [cart, setCart] = useState([]);
-  const [addPulse, setAddPulse] = useState(0); // bumps on every "Add to your box" to replay the hop/pop
+  const [addPulse, setAddPulse] = useState(0);
+  // Order saved in Supabase, waiting for UPI payment + UTR
+  const [placedOrder, setPlacedOrder] = useState(loadSavedOrder);
+  const [payOpen, setPayOpen] = useState(false);
+  const [placing, setPlacing] = useState(false);
+  const [utr, setUtr] = useState("");
+  const [utrSending, setUtrSending] = useState(false);
+  const [utrError, setUtrError] = useState("");
+  const [qrDataUrl, setQrDataUrl] = useState(""); // bumps on every "Add to your box" to replay the hop/pop
   const [openFaq, setOpenFaq] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -448,35 +234,12 @@ export default function EatOneSite() {
   const total = itemsTotal + shippingCharge;
   const addressComplete = validName && validPhone && address.line.trim().length >= 5 && validPincode && shipping && !shipping.error;
 
-  const waLink = useMemo(() => {
-    if (cart.length === 0) return "#";
-    const lines = cart.map((c) => `• ${c.productName} — ${c.tierLabel} x${c.qty} — Rs.${c.price * c.qty}`);
-    const shippingLine = shipping && !shipping.error
-      ? `Shipping (${shipping.shippingWeight}): Rs.${shipping.deliveryCharge}`
-      : "Shipping: to be confirmed";
-    const msg = [
-      "Hi EAT ONE! I'd like to order:",
-        "",
-      "",
-      ...lines,
-      "",
-      `Items total: Rs.${itemsTotal}`,
-      shippingLine,
-      `Grand total: Rs.${total}`,
-      "",
-      "Delivery details:",
-      `Name: ${address.name || "-"}`,
-      `Phone: ${address.phone || "-"}`,
-      `Address: ${address.line || "-"}`,
-      `Pincode: ${address.pincode || "-"}`,
-    ].join("\n");
-    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
-  }, [cart, total, itemsTotal, address, shipping]);
 
   // Business identity for invoices — edit before going live
   const FOUNDER_NAME = "Manisha D Shetty";
 
   const placeOrder = async () => {
+    if (placing) return;
     if (!addressComplete || cart.length === 0 || (shipping && shipping.error)) {
       if (!validName) showToast("Enter a valid name using letters only");
       else if (!validPhone) showToast("Enter a valid 10-digit Indian mobile number");
@@ -487,52 +250,82 @@ export default function EatOneSite() {
     }
 
     try {
-      const order = await createOrder({
-        customer: { ...address },
-        items: cart.map((c) => ({
-          description: c.productName,
-          category: "Nutrition",
-          quantity: `${c.tierLabel} × ${c.qty}`,
-          amount: c.price * c.qty,
-        })),
-        shippingAmount: shippingCharge,
-        total,
-      });
-
-      const lines = cart.map(
-        (c) => `• ${c.productName} — ${c.tierLabel} × ${c.qty} — Rs.${c.price * c.qty}`
-      );
-
-      const msg = [
-        "Hi EAT ONE! I'd like to place this order:",
-        "",
-        `🟢 ORDER ID: ${order.orderId}`,
-        "Copy this Order ID for payment confirmation and invoice.",
-        "",
-        "ORDER DETAILS",
-        ...lines,
-        "",
-        `Items total: Rs.${itemsTotal}`,
-        `Shipping: Rs.${shippingCharge}`,
-        `Grand total: Rs.${total}`,
-        "",
-        "DELIVERY DETAILS",
-        `Name: ${address.name}`,
-        `Phone: ${address.phone}`,
-        `Address: ${address.line}`,
-        `Pincode: ${address.pincode}`,
-        "",
-        `Order ID: ${order.orderId}`,
-      ].join("\n");
-
-      window.open(
-        `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`,
-        "_blank"
-      );
+      setPlacing(true);
+      // Saves the order in Supabase and gets the next EO-ORD number. Prices are worked out on the server.
+      const { order } = await createOrder({ customer: { ...address }, cart });
+      const placed = {
+        orderId: order.orderId,
+        total: Number(order.total),
+        itemsTotal: Number(order.itemsTotal),
+        shippingAmount: Number(order.shippingAmount),
+        items: order.items,
+        name: order.customer?.name,
+        phone: order.customer?.phone,
+        status: "pending",
+      };
+      setPlacedOrder(placed);
+      saveOrder(placed);
+      setCart([]);
+      setCartOpen(false);
+      setUtr("");
+      setUtrError("");
+      setPayOpen(true);
     } catch (error) {
       console.error("Order creation failed:", error);
-      showToast(`Could not generate Order ID: ${error.message || "Please check the Vercel API and Supabase settings."}`);
+      showToast(`Could not place order: ${error.message || "Please try again."}`);
+    } finally {
+      setPlacing(false);
     }
+  };
+
+  // WhatsApp message for a saved order (customer taps it, so it is never blocked as a pop-up)
+  const orderWhatsAppLink = (order, utrNumber) => {
+    const lines = (order.items || []).map((i) => `• ${i.description} — ${i.quantity} — Rs.${i.amount}`);
+    const msg = [
+      "Hi EAT ONE! I've placed an order on the website.",
+      "",
+      `ORDER ID: ${order.orderId}`,
+      ...lines,
+      `Shipping: Rs.${order.shippingAmount}`,
+      `Total: Rs.${order.total}`,
+      utrNumber ? `UPI reference (UTR): ${utrNumber}` : "Payment: not yet paid",
+      "",
+      `Name: ${order.name}`,
+    ].join("\n");
+    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+  };
+
+  const sendUtr = async () => {
+    const clean = utr.replace(/\D/g, "");
+    if (clean.length !== 12) {
+      setUtrError("The UTR / UPI reference number has 12 digits.");
+      return;
+    }
+    try {
+      setUtrSending(true);
+      setUtrError("");
+      await submitUtr({ orderId: placedOrder.orderId, phone: placedOrder.phone, utr: clean });
+      const updated = { ...placedOrder, status: "utr_submitted", utr: clean };
+      setPlacedOrder(updated);
+      saveOrder(updated);
+    } catch (error) {
+      setUtrError(error.message || "Could not send the UTR. Please try again.");
+    } finally {
+      setUtrSending(false);
+    }
+  };
+
+  // QR code for paying from a computer (scan with any UPI app)
+  useEffect(() => {
+    if (!payOpen || !placedOrder || placedOrder.status !== "pending") return;
+    QRCode.toDataURL(upiLink(placedOrder), { width: 220, margin: 1 })
+      .then(setQrDataUrl)
+      .catch(() => setQrDataUrl(""));
+  }, [payOpen, placedOrder]);
+
+  const copyText = async (text, label) => {
+    try { await navigator.clipboard.writeText(text); showToast(`${label} copied`); }
+    catch { showToast(`${label}: ${text}`); }
   };
 
 
@@ -881,12 +674,11 @@ export default function EatOneSite() {
         <p className="mt-3" style={{ color: MUTED }}>One ladoo a day. That's all it takes.</p>
         <button
           type="button"
-          onClick={placeOrder}
-          disabled={!cart.length || !addressComplete}
+          onClick={() => (cart.length ? setCartOpen(true) : scrollToId("products"))}
           className="mt-7 inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold text-white disabled:opacity-40"
           style={{ background: DARK }}
         >
-          Send Order via WhatsApp <ArrowRight size={15} />
+          {cart.length ? "Review your box & pay" : "Build your box"} <ArrowRight size={15} />
         </button>
       </section>
 
@@ -931,7 +723,8 @@ export default function EatOneSite() {
 
       {/* Floating Order Now button */}
       <a
-        href={cart.length ? waLink : `https://wa.me/${WHATSAPP_NUMBER}`}
+        href={cart.length ? "#" : `https://wa.me/${WHATSAPP_NUMBER}`}
+        onClick={(e) => { if (cart.length) { e.preventDefault(); setCartOpen(true); } }}
         target="_blank"
         rel="noreferrer"
         className="fixed bottom-5 right-5 z-20 flex items-center gap-2 rounded-full pl-1.5 pr-4 py-1.5 shadow-lg"
@@ -940,6 +733,120 @@ export default function EatOneSite() {
         <span className="h-9 w-9 rounded-full overflow-hidden flex items-center justify-center"><Ladoo size={36} seed={7} /></span>
         <span className="text-sm font-semibold" style={{ color: DARK }}>Order Now</span>
       </a>
+
+      {/* Reminder to finish paying a saved order */}
+      {placedOrder && placedOrder.status === "pending" && !payOpen && (
+        <button
+          type="button"
+          onClick={() => setPayOpen(true)}
+          className="fixed bottom-20 right-5 z-20 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-lg"
+          style={{ background: BURNT_ORANGE }}
+        >
+          Pay for {placedOrder.orderId}
+        </button>
+      )}
+
+      {/* PAYMENT: order saved -> pay by UPI -> enter UTR */}
+      {payOpen && placedOrder && (
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label="Pay for your order">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setPayOpen(false)} />
+          <div className="relative w-full md:max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl md:rounded-3xl p-6" style={{ background: CARD, color: DARK }}>
+            <button type="button" onClick={() => setPayOpen(false)} className="absolute top-4 right-4" aria-label="Close"><X size={20} /></button>
+
+            <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Order placed</div>
+            <div className="mt-1 flex items-center gap-2">
+              <span className="eo-mono text-xl font-bold">{placedOrder.orderId}</span>
+              <button type="button" onClick={() => copyText(placedOrder.orderId, "Order ID")} aria-label="Copy Order ID"><Copy size={15} /></button>
+            </div>
+            <p className="text-xs mt-1" style={{ color: MUTED }}>Keep this Order ID. It will be on your invoice.</p>
+
+            <div className="mt-4 rounded-2xl p-4 text-sm" style={{ background: BAND }}>
+              {(placedOrder.items || []).map((i) => (
+                <div key={i.description + i.quantity} className="flex justify-between gap-3">
+                  <span>{i.description} <span style={{ color: MUTED }}>· {i.quantity}</span></span>
+                  <span className="eo-mono">₹{i.amount}</span>
+                </div>
+              ))}
+              <div className="flex justify-between gap-3 mt-1" style={{ color: MUTED }}>
+                <span>Shipping</span><span className="eo-mono">₹{placedOrder.shippingAmount}</span>
+              </div>
+              <div className="flex justify-between gap-3 mt-2 pt-2 border-t font-semibold" style={{ borderColor: "#2A201622" }}>
+                <span>Amount to pay</span><span className="eo-mono text-base">₹{placedOrder.total}</span>
+              </div>
+            </div>
+
+            {placedOrder.status === "pending" ? (
+              <>
+                <h3 className="mt-5 font-semibold">1. Pay ₹{placedOrder.total} by UPI</h3>
+                <a
+                  href={upiLink(placedOrder)}
+                  className="mt-2 w-full md:hidden flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white"
+                  style={{ background: SAGE_GREEN }}
+                >
+                  Pay with GPay / PhonePe / Paytm
+                </a>
+                <div className="hidden md:flex flex-col items-center mt-2">
+                  {qrDataUrl && <img src={qrDataUrl} alt={`UPI QR code to pay ₹${placedOrder.total}`} width={180} height={180} />}
+                  <span className="text-xs mt-1" style={{ color: MUTED }}>Scan with any UPI app</span>
+                </div>
+                <div className="mt-2 flex items-center justify-center gap-2 text-xs" style={{ color: MUTED }}>
+                  UPI ID: <span className="eo-mono" style={{ color: DARK }}>{UPI_ID}</span>
+                  <button type="button" onClick={() => copyText(UPI_ID, "UPI ID")} aria-label="Copy UPI ID"><Copy size={13} /></button>
+                </div>
+
+                <h3 className="mt-5 font-semibold">2. Enter your UTR / UPI reference number</h3>
+                <p className="text-xs mt-1" style={{ color: MUTED }}>
+                  After paying, open the payment in your UPI app. The 12-digit number is called "UTR", "UPI Ref No" or "Transaction ID".
+                </p>
+                <input
+                  className="eo-input eo-mono mt-2"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="12-digit UTR"
+                  value={utr}
+                  onChange={(e) => { setUtr(e.target.value.replace(/\D/g, "").slice(0, 12)); setUtrError(""); }}
+                  aria-label="UTR or UPI reference number"
+                />
+                {utrError && <p className="text-xs mt-1.5" style={{ color: "#B3261E" }}>{utrError}</p>}
+                <button
+                  type="button"
+                  onClick={sendUtr}
+                  disabled={utrSending || utr.length !== 12}
+                  className="mt-3 w-full rounded-full px-6 py-3 text-sm font-semibold text-white disabled:opacity-40"
+                  style={{ background: DARK }}
+                >
+                  {utrSending ? "Sending…" : "I've paid. Confirm payment"}
+                </button>
+              </>
+            ) : (
+              <div className="mt-5 text-center">
+                <div className="mx-auto h-12 w-12 rounded-full flex items-center justify-center" style={{ background: BADGE_GREEN_BG }}>
+                  <Check size={24} color={SAGE_GREEN} />
+                </div>
+                <h3 className="mt-3 font-semibold">Thank you! We've received your payment details.</h3>
+                <p className="text-sm mt-1" style={{ color: MUTED }}>
+                  UTR <span className="eo-mono">{placedOrder.utr}</span>. Once we confirm the payment, your invoice will be sent on WhatsApp to {placedOrder.phone}.
+                </p>
+              </div>
+            )}
+
+            <a
+              href={orderWhatsAppLink(placedOrder, placedOrder.utr)}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-4 w-full flex items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold border"
+              style={{ borderColor: "#2A201633", color: DARK }}
+            >
+              <MessageCircle size={15} /> Send order details on WhatsApp
+            </a>
+            {placedOrder.status !== "pending" && (
+              <button type="button" onClick={() => { setPayOpen(false); setPlacedOrder(null); saveOrder(null); }} className="mt-2 w-full text-xs underline" style={{ color: MUTED }}>
+                Done
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* CART DRAWER */}
       {cartOpen && (
@@ -1034,16 +941,16 @@ export default function EatOneSite() {
                 href="#"
                 onClick={(e) => {
                   e.preventDefault();
-                  if (cart.length && addressComplete) placeOrder();
+                  if (cart.length && addressComplete && !placing) placeOrder();
                 }}
                 className="w-full flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white"
                 style={{ background: cart.length && addressComplete ? "#3F6D3E" : "#3F6D3E55", cursor: cart.length && addressComplete ? "pointer" : "not-allowed" }}
               >
-                <MessageCircle size={16} /> Order via WhatsApp
+                <ShieldCheck size={16} /> {placing ? "Placing your order…" : `Place order & pay ₹${total}`}
               </a>
               
               <p className="text-[11px] text-center mt-3" style={{ color: "#2A201666" }}>
-                {cart.length && !addressComplete ? "Fill in your delivery details to continue" : "Confirms instantly via WhatsApp"}
+                {cart.length && !addressComplete ? "Fill in your delivery details to continue" : "You'll get an Order ID, then pay by UPI"}
               </p>
             </div>
           </div>

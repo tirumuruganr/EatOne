@@ -1,780 +1,336 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { generateInvoicePDF } from "./generateInvoicePDF.js";
+import { getOrder, listOrders, confirmPayment } from "./orderApi.js";
 
-import {
-  generateInvoicePDF,
-} from "./generateInvoicePDF.js";
+const FOUNDER_NAME = "Manisha D Shetty";
+const DARK = "#2A2016";
+const GREEN = "#3F6D3E";
+const CREAM = "#F8F3E9";
 
-import {
-  getOrder,
-  confirmPayment,
-} from "./orderApi.js";
+const rupees = (n) => `Rs.${Number(n || 0).toLocaleString("en-IN")}`;
+const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "-");
+
+function readKey() {
+  try { return sessionStorage.getItem("eo-admin-key") || ""; } catch { return ""; }
+}
+function writeKey(key) {
+  try { key ? sessionStorage.setItem("eo-admin-key", key) : sessionStorage.removeItem("eo-admin-key"); } catch { /* ignore */ }
+}
+
+// Build the invoice PDF for a paid order (products + shipping, invoice number, order ID).
+async function downloadInvoicePdf(order) {
+  const items = (Array.isArray(order.items) ? order.items : []).map((item) => ({
+    description: item?.description || item?.name || "EAT ONE product",
+    category: item?.category || "Nutrition",
+    quantity: item?.quantity || (item?.size ? `${item.size} × ${item.qty || 1}` : "1"),
+    amount: Number(item?.amount ?? item?.price ?? 0),
+  }));
+  if (order.shippingAmount !== undefined && order.shippingAmount !== null) {
+    items.push({ description: "Shipping Charges", category: "Logistics", quantity: "1", amount: Number(order.shippingAmount) });
+  }
+  return generateInvoicePDF({
+    status: "Paid",
+    invoiceNo: order.invoiceId,
+    orderId: order.orderId,
+    founderName: FOUNDER_NAME,
+    customer: {
+      name: order.customer?.name || "",
+      phone: order.customer?.phone || "",
+      line: order.customer?.line || order.customer?.address || "",
+      pincode: order.customer?.pincode || "",
+    },
+    items,
+    total: Number(order.total || 0),
+    deliveryPartner: order.deliveryPartner || "",
+    trackingId: order.trackingId || "",
+  });
+}
+
+function whatsappInvoiceLink(order) {
+  const phone = String(order.customer?.phone || "").replace(/\D/g, "");
+  const fullPhone = phone.length === 10 ? `91${phone}` : phone;
+  const lines = (order.items || []).map((i) => `• ${i.description} — ${i.quantity} — Rs.${i.amount}`);
+  const msg = [
+    `Hi ${order.customer?.name || ""},`,
+    "",
+    "Your payment has been confirmed. Thank you!",
+    "",
+    `Order ID: ${order.orderId}`,
+    `Invoice No: ${order.invoiceId}`,
+    ...lines,
+    `Shipping: Rs.${order.shippingAmount}`,
+    `Total paid: Rs.${order.total}`,
+    "",
+    "Your invoice PDF is attached.",
+    "",
+    "EAT ONE — Healthy Delight Everyday",
+  ].join("\n");
+  return `https://wa.me/${fullPhone}?text=${encodeURIComponent(msg)}`;
+}
 
 export default function AdminInvoice() {
-  // ============================================================
-  // STATE
-  // ============================================================
-
-  const [orderId, setOrderId] = useState("");
-  const [order, setOrder] = useState(null);
+  const [adminKey, setAdminKey] = useState(readKey);
+  const [passwordInput, setPasswordInput] = useState("");
+  const [toCheck, setToCheck] = useState([]); // customer submitted a UTR
+  const [unpaid, setUnpaid] = useState([]); // order saved, no UTR yet
+  const [selected, setSelected] = useState(null);
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [downloading, setDownloading] = useState(false);
 
-  const founderName = "Manisha D Shetty";
+  const handleAuthError = useCallback((error) => {
+    if (error?.status === 401) {
+      writeKey("");
+      setAdminKey("");
+      setMessage("Wrong admin password. Please log in again.");
+      return true;
+    }
+    return false;
+  }, []);
 
-  // ============================================================
-  // FIND ORDER
-  // ============================================================
+  const refresh = useCallback(async (key = adminKey) => {
+    if (!key) return;
+    try {
+      setBusy("refresh");
+      const [submitted, pending] = await Promise.all([listOrders("utr_submitted", key), listOrders("pending", key)]);
+      setToCheck(submitted);
+      setUnpaid(pending);
+    } catch (error) {
+      if (!handleAuthError(error)) setMessage(`Could not load orders: ${error.message}`);
+    } finally {
+      setBusy("");
+    }
+  }, [adminKey, handleAuthError]);
+
+  useEffect(() => { refresh(); }, [refresh]);
+
+  const login = async (event) => {
+    event.preventDefault();
+    const key = passwordInput;
+    try {
+      setBusy("login");
+      setMessage("");
+      await listOrders("utr_submitted", key); // throws 401 if wrong
+      writeKey(key);
+      setAdminKey(key);
+      setPasswordInput("");
+    } catch (error) {
+      setMessage(error?.status === 401 ? "Wrong admin password." : `Could not log in: ${error.message}`);
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const logout = () => {
+    writeKey("");
+    setAdminKey("");
+    setSelected(null);
+    setToCheck([]);
+    setUnpaid([]);
+  };
 
   const findOrder = async () => {
+    const id = search.trim().toUpperCase();
+    if (!id) return;
     try {
+      setBusy("find");
       setMessage("");
-      setOrder(null);
-
-      const cleanOrderId = orderId.trim();
-
-      if (!cleanOrderId) {
-        setMessage("Please enter an Order ID.");
-        return;
-      }
-
-      setLoading(true);
-
-      const found = await getOrder(cleanOrderId);
-
-      if (!found) {
-        setMessage("Order not found.");
-        return;
-      }
-
-      setOrder(found);
-
-      setMessage(
-        `Order ${found.orderId || cleanOrderId} found successfully.`
-      );
+      const found = await getOrder(id, adminKey);
+      if (!found) setMessage(`Order ${id} not found.`);
+      setSelected(found);
     } catch (error) {
-      console.error(
-        "Find order error:",
-        error
-      );
-
-      setMessage(
-        `Could not find order: ${
-          error?.message ||
-          "Could not connect to the server."
-        }`
-      );
+      if (!handleAuthError(error)) setMessage(`Could not find order: ${error.message}`);
     } finally {
-      setLoading(false);
+      setBusy("");
     }
   };
 
-  // ============================================================
-  // CONFIRM PAYMENT
-  // ============================================================
-
-  const generatePaidInvoice = async () => {
-    if (!order) {
-      setMessage(
-        "Please find an order first."
-      );
-
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setMessage("");
-
-      // Do not generate another invoice
-      if (order.invoiceId) {
-        setMessage(
-          `Invoice ${order.invoiceId} already exists. Click Download Invoice PDF.`
-        );
-
-        return;
-      }
-
-      const paid =
-        await confirmPayment(
-          order.orderId
-        );
-
-      if (!paid) {
-        throw new Error(
-          "No response received while confirming payment."
-        );
-      }
-
-      if (!paid.invoiceId) {
-        throw new Error(
-          "Payment was confirmed, but Invoice ID was not returned."
-        );
-      }
-
-      // Update order with returned payment information
-      setOrder(
-        (currentOrder) => ({
-          ...currentOrder,
-          ...paid,
-
-          customer:
-            paid.customer ||
-            currentOrder.customer,
-
-          items:
-            paid.items ||
-            currentOrder.items,
-
-          shippingAmount:
-            paid.shippingAmount ??
-            currentOrder.shippingAmount,
-
-          total:
-            paid.total ??
-            currentOrder.total,
-
-          paymentStatus:
-            paid.paymentStatus ||
-            "paid",
-
-          invoiceId:
-            paid.invoiceId,
-        })
-      );
-
-      setMessage(
-        `Payment confirmed successfully. Invoice ${paid.invoiceId} generated.`
-      );
-    } catch (error) {
-      console.error(
-        "Payment confirmation error:",
-        error
-      );
-
-      setMessage(
-        `Could not confirm payment: ${
-          error?.message ||
-          "Unknown error"
-        }`
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // ============================================================
-  // DOWNLOAD ACTUAL CUSTOMER INVOICE
-  // ============================================================
-
-  const downloadInvoice = async () => {
-    if (!order) {
-      setMessage(
-        "Please find an order first."
-      );
-
-      return;
-    }
-
-    if (!order.invoiceId) {
-      setMessage(
-        "Invoice has not been generated yet. Confirm payment first."
-      );
-
-      return;
-    }
-
-    try {
-      setDownloading(true);
-      setMessage("");
-
-      // ========================================================
-      // PREPARE ACTUAL PRODUCTS
-      // ========================================================
-
-      const invoiceItems = [];
-
-      if (Array.isArray(order.items)) {
-        order.items.forEach(
-          (item) => {
-            invoiceItems.push({
-              description:
-                item?.description ||
-                item?.name ||
-                "Multi-Nutrition Ladoo",
-
-              category:
-                item?.category ||
-                "Nutrition",
-
-              quantity:
-                item?.quantity ||
-                item?.weight ||
-                "1",
-
-              amount:
-                Number(
-                  item?.amount ??
-                  item?.price ??
-                  0
-                ),
-            });
-          }
-        );
-      }
-
-      // ========================================================
-      // ADD SHIPPING CHARGE
-      // ========================================================
-
-      if (
-        order.shippingAmount !== undefined &&
-        order.shippingAmount !== null
-      ) {
-        invoiceItems.push({
-          description:
-            "Shipping Charges",
-
-          category:
-            "Logistics",
-
-          quantity:
-            "1",
-
-          amount:
-            Number(
-              order.shippingAmount
-            ),
-        });
-      }
-
-      // ========================================================
-      // CUSTOMER DETAILS
-      // ========================================================
-
-      const customerDetails = {
-        name:
-          order.customer?.name ||
-          "",
-
-        phone:
-          order.customer?.phone ||
-          "",
-
-        line:
-          order.customer?.line ||
-          order.customer?.address ||
-          "",
-
-        pincode:
-          order.customer?.pincode ||
-          "",
-      };
-
-      // ========================================================
-      // NORMALIZE STATUS
-      // ========================================================
-
-      let invoiceStatus =
-        order.paymentStatus ||
-        "Paid";
-
-      if (
-        String(invoiceStatus)
-          .toLowerCase() ===
-        "paid"
-      ) {
-        invoiceStatus = "Paid";
-      }
-
-      // ========================================================
-      // GENERATE PDF
-      // ========================================================
-
-      const result =
-        await generateInvoicePDF({
-          status:
-            invoiceStatus,
-
-          invoiceNo:
-            order.invoiceId,
-
-          orderId:
-            order.orderId,
-
-          founderName,
-
-          customer:
-            customerDetails,
-
-          items:
-            invoiceItems,
-
-          total:
-            Number(
-              order.total || 0
-            ),
-
-          deliveryPartner:
-            order.deliveryPartner ||
-            "",
-
-          trackingId:
-            order.trackingId ||
-            "",
-        });
-
-      if (result !== false) {
-        setMessage(
-          `Invoice ${order.invoiceId} downloaded successfully.`
-        );
-      } else {
-        setMessage(
-          "The invoice PDF could not be generated."
-        );
-      }
-    } catch (error) {
-      console.error(
-        "PDF download failed:",
-        error
-      );
-
-      setMessage(
-        `PDF download failed: ${
-          error?.message ||
-          "Unknown error"
-        }`
-      );
-    } finally {
-      setDownloading(false);
-    }
-  };
-
-  // ============================================================
-  // WHATSAPP
-  // ============================================================
-
-  const sendInvoiceOnWhatsApp = () => {
-    if (
-      !order?.customer?.phone ||
-      !order?.invoiceId
-    ) {
-      setMessage(
-        "Customer phone number or Invoice ID is missing."
-      );
-
-      return;
-    }
-
-    const phone =
-      String(
-        order.customer.phone
-      ).replace(
-        /\D/g,
-        ""
-      );
-
-    const fullPhone =
-      phone.length === 10
-        ? `91${phone}`
-        : phone;
-
-    const whatsappMessage = [
-      `Hi ${order.customer?.name || "Customer"},`,
-
-      "",
-
-      "Your payment has been confirmed.",
-
-      "",
-
-      `Order ID: ${order.orderId}`,
-
-      `Invoice No: ${order.invoiceId}`,
-
-      `Total: Rs.${Number(
-        order.total || 0
-      ).toLocaleString("en-IN")}`,
-
-      "",
-
-      "Your EAT ONE invoice has been generated.",
-
-      "",
-
-      "Thank you for ordering from EAT ONE.",
-
-      "",
-
-      "Healthy Delight Everyday",
-    ].join("\n");
-
-    window.open(
-      `https://wa.me/${fullPhone}?text=${encodeURIComponent(
-        whatsappMessage
-      )}`,
-      "_blank"
+  // One click: mark paid -> invoice number -> PDF downloaded -> WhatsApp ready.
+  const approve = async (order) => {
+    const utrText = order.utr ? `UTR ${order.utr}` : "NO UTR submitted by the customer";
+    const ok = window.confirm(
+      `Approve payment for ${order.orderId}?\n\nCheck your bank/UPI app first:\n• Amount: ${rupees(order.total)}\n• ${utrText}\n\nThis creates the invoice number and cannot be undone.`
     );
-  };
-
-  // ============================================================
-  // ENTER KEY
-  // ============================================================
-
-  const handleKeyDown = (
-    event
-  ) => {
-    if (
-      event.key === "Enter" &&
-      !loading
-    ) {
-      findOrder();
+    if (!ok) return;
+    try {
+      setBusy(`approve-${order.orderId}`);
+      setMessage("");
+      const paid = await confirmPayment(order.orderId, adminKey);
+      setSelected(paid);
+      await downloadInvoicePdf(paid);
+      setMessage(`Payment approved. Invoice ${paid.invoiceId} created and downloaded. Now send it to the customer on WhatsApp.`);
+      refresh();
+    } catch (error) {
+      if (!handleAuthError(error)) setMessage(`Could not approve payment: ${error.message}`);
+    } finally {
+      setBusy("");
     }
   };
 
-  // ============================================================
-  // UI
-  // ============================================================
+  const redownload = async (order) => {
+    try {
+      setBusy("pdf");
+      await downloadInvoicePdf(order);
+      setMessage(`Invoice ${order.invoiceId} downloaded.`);
+    } catch (error) {
+      setMessage(`PDF download failed: ${error.message}`);
+    } finally {
+      setBusy("");
+    }
+  };
+
+  /* ---------------- Login ---------------- */
+  if (!adminKey) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4" style={{ background: CREAM, color: DARK }}>
+        <form onSubmit={login} className="w-full max-w-sm bg-white rounded-2xl p-6 shadow-sm">
+          <h1 className="text-xl font-bold">EAT ONE Admin</h1>
+          <p className="text-sm opacity-70 mt-1">Enter the admin password to manage orders and invoices.</p>
+          <input
+            type="password"
+            autoComplete="current-password"
+            className="w-full border rounded-lg p-3 mt-4"
+            placeholder="Admin password"
+            value={passwordInput}
+            onChange={(e) => setPasswordInput(e.target.value)}
+            aria-label="Admin password"
+          />
+          <button type="submit" disabled={!passwordInput || busy === "login"} className="w-full rounded-lg p-3 mt-3 text-white font-semibold disabled:opacity-50" style={{ background: DARK }}>
+            {busy === "login" ? "Checking…" : "Log in"}
+          </button>
+          {message && <p className="text-sm mt-3" style={{ color: "#B3261E" }}>{message}</p>}
+        </form>
+      </div>
+    );
+  }
+
+  /* ---------------- Dashboard ---------------- */
+  const OrderRow = ({ order, showUtr }) => (
+    <div className="border rounded-xl p-4">
+      <div className="flex flex-wrap justify-between gap-2">
+        <div>
+          <div className="font-mono font-bold">{order.orderId}</div>
+          <div className="text-sm">{order.customer?.name} · {order.customer?.phone}</div>
+          <div className="text-xs opacity-70 mt-0.5">
+            {(order.items || []).map((i) => `${i.description} (${i.quantity})`).join(", ")}
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="font-bold">{rupees(order.total)}</div>
+          <div className="text-xs opacity-70">{showUtr ? `Paid? ${when(order.utrSubmittedAt)}` : `Ordered ${when(order.createdAt)}`}</div>
+        </div>
+      </div>
+      {showUtr && (
+        <div className="mt-2 text-sm">
+          UTR: <span className="font-mono font-semibold">{order.utr}</span>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2 mt-3">
+        <button
+          type="button"
+          onClick={() => approve(order)}
+          disabled={!!busy}
+          className="rounded-full px-4 py-2 text-sm text-white font-semibold disabled:opacity-50"
+          style={{ background: GREEN }}
+        >
+          {busy === `approve-${order.orderId}` ? "Approving…" : "Approve payment & make invoice"}
+        </button>
+        <button type="button" onClick={() => setSelected(order)} className="rounded-full px-4 py-2 text-sm border">
+          Details
+        </button>
+      </div>
+    </div>
+  );
 
   return (
-    <div
-      className="min-h-screen p-4 md:p-8"
-
-      style={{
-        background:
-          "#F8F3E9",
-
-        color:
-          "#2A2016",
-      }}
-    >
-      <div
-        className="max-w-2xl mx-auto bg-white rounded-2xl p-6 shadow-sm"
-      >
-        {/* TITLE */}
-
-        <h1
-          className="text-2xl font-bold"
-        >
-          EAT ONE — Order & Invoice Admin
-        </h1>
-
-        <p
-          className="text-sm opacity-70 mt-2"
-        >
-          After verifying GPay/UPI payment,
-          enter the customer's Order ID.
-        </p>
-
-        {/* ====================================================
-            ORDER SEARCH
-        ==================================================== */}
-
-        <div
-          className="flex gap-2 my-6"
-        >
-          <input
-            className="flex-1 border rounded-lg p-3"
-
-            value={
-              orderId
-            }
-
-            onChange={
-              (event) =>
-                setOrderId(
-                  event.target.value
-                )
-            }
-
-            onKeyDown={
-              handleKeyDown
-            }
-
-            placeholder=
-              "EO-ORD-00001"
-          />
-
-          <button
-            className="rounded-lg px-5 text-white"
-
-            style={{
-              background:
-                "#2A2016",
-            }}
-
-            onClick={
-              findOrder
-            }
-
-            disabled={
-              loading
-            }
-          >
-            {loading
-              ? "Loading..."
-              : "Find Order"}
-          </button>
+    <div className="min-h-screen p-4 md:p-8" style={{ background: CREAM, color: DARK }}>
+      <div className="max-w-3xl mx-auto space-y-5">
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold">EAT ONE — Orders & Invoices</h1>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => refresh()} className="rounded-full px-4 py-2 text-sm border bg-white" disabled={busy === "refresh"}>
+              {busy === "refresh" ? "Loading…" : "Refresh"}
+            </button>
+            <button type="button" onClick={logout} className="rounded-full px-4 py-2 text-sm border bg-white">Log out</button>
+          </div>
         </div>
 
-        {/* ====================================================
-            MESSAGE
-        ==================================================== */}
+        {message && <div className="p-3 rounded-lg bg-white border text-sm">{message}</div>}
 
-        {message && (
-          <div
-            className="p-3 rounded-lg mb-4"
-
-            style={{
-              background:
-                "#F8F3E9",
-            }}
-          >
-            <p>
-              {message}
-            </p>
-          </div>
-        )}
-
-        {/* ====================================================
-            ORDER DETAILS
-        ==================================================== */}
-
-        {order && (
-          <div
-            className="space-y-3 border-t pt-5"
-          >
-            {/* ORDER ID */}
-
-            <p>
-              <b>
-                Order ID:
-              </b>{" "}
-
-              {order.orderId}
-            </p>
-
-            {/* CUSTOMER */}
-
-            <p>
-              <b>
-                Customer:
-              </b>{" "}
-
-              {order.customer?.name ||
-                "-"}
-            </p>
-
-            {/* PHONE */}
-
-            <p>
-              <b>
-                Phone:
-              </b>{" "}
-
-              {order.customer?.phone ||
-                "-"}
-            </p>
-
-            {/* ADDRESS */}
-
-            <p>
-              <b>
-                Address:
-              </b>{" "}
-
-              {order.customer?.line ||
-                order.customer?.address ||
-                "-"}
-
-              {order.customer?.pincode
-                ? ` - ${order.customer.pincode}`
-                : ""}
-            </p>
-
-            {/* ==================================================
-                PRODUCTS
-            ================================================== */}
-
-            <div
-              className="py-2"
-            >
-              {Array.isArray(
-                order.items
-              ) &&
-              order.items.length >
-                0 ? (
-                order.items.map(
-                  (
-                    item,
-                    index
-                  ) => (
-                    <p
-                      key={
-                        index
-                      }
-
-                      className="mb-1"
-                    >
-                      {item?.description ||
-                        item?.name ||
-                        "Multi-Nutrition Ladoo"}
-
-                      {" — "}
-
-                      {item?.quantity ||
-                        item?.weight ||
-                        "1"}
-
-                      {" — Rs."}
-
-                      {Number(
-                        item?.amount ??
-                        item?.price ??
-                        0
-                      ).toLocaleString(
-                        "en-IN"
-                      )}
-                    </p>
-                  )
-                )
-              ) : (
-                <p>
-                  No products found.
-                </p>
-              )}
+        {/* Selected order */}
+        {selected && (
+          <div className="bg-white rounded-2xl p-5 shadow-sm space-y-2">
+            <div className="flex justify-between">
+              <h2 className="font-bold text-lg font-mono">{selected.orderId}</h2>
+              <button type="button" onClick={() => setSelected(null)} className="text-sm underline">Close</button>
             </div>
-
-            {/* SHIPPING */}
-
-            <p>
-              <b>
-                Shipping:
-              </b>{" "}
-
-              Rs.
-              {Number(
-                order.shippingAmount ||
-                0
-              ).toLocaleString(
-                "en-IN"
-              )}
-            </p>
-
-            {/* TOTAL */}
-
-            <p>
-              <b>
-                Total:
-              </b>{" "}
-
-              Rs.
-              {Number(
-                order.total || 0
-              ).toLocaleString(
-                "en-IN"
-              )}
-            </p>
-
-            {/* STATUS */}
-
-            <p>
-              <b>
-                Status:
-              </b>{" "}
-
-              {order.paymentStatus ||
-                "-"}
-            </p>
-
-            {/* INVOICE ID */}
-
-            {order.invoiceId && (
-              <p>
-                <b>
-                  Invoice ID:
-                </b>{" "}
-
-                {order.invoiceId}
-              </p>
-            )}
-
-            {/* ==================================================
-                CONFIRM PAYMENT
-            ================================================== */}
-
-            {!order.invoiceId && (
-              <button
-                className="w-full rounded-full p-4 text-white font-bold mt-5"
-
-                style={{
-                  background:
-                    "#3F6D3E",
-                }}
-
-                onClick={
-                  generatePaidInvoice
-                }
-
-                disabled={
-                  loading
-                }
-              >
-                {loading
-                  ? "Processing..."
-                  : "Confirm Payment & Generate Invoice"}
+            <p className="text-sm"><b>Status:</b> {selected.paymentStatus === "utr_submitted" ? "UTR submitted, waiting for your check" : selected.paymentStatus}</p>
+            {selected.utr && <p className="text-sm"><b>UTR:</b> <span className="font-mono">{selected.utr}</span></p>}
+            {selected.invoiceId && <p className="text-sm"><b>Invoice:</b> {selected.invoiceId} ({when(selected.paidAt)})</p>}
+            <p className="text-sm"><b>Customer:</b> {selected.customer?.name} · {selected.customer?.phone}</p>
+            <p className="text-sm"><b>Address:</b> {selected.customer?.line} - {selected.customer?.pincode}</p>
+            <div className="text-sm border-t pt-2">
+              {(selected.items || []).map((i, idx) => (
+                <div key={idx} className="flex justify-between"><span>{i.description} · {i.quantity}</span><span>{rupees(i.amount)}</span></div>
+              ))}
+              <div className="flex justify-between opacity-70"><span>Shipping</span><span>{rupees(selected.shippingAmount)}</span></div>
+              <div className="flex justify-between font-bold border-t mt-1 pt-1"><span>Total</span><span>{rupees(selected.total)}</span></div>
+            </div>
+            {selected.invoiceId ? (
+              <div className="flex flex-wrap gap-2 pt-2">
+                <button type="button" onClick={() => redownload(selected)} disabled={busy === "pdf"} className="rounded-full px-4 py-2 text-sm text-white font-semibold" style={{ background: GREEN }}>
+                  {busy === "pdf" ? "Making PDF…" : "Download invoice PDF"}
+                </button>
+                <a href={whatsappInvoiceLink(selected)} target="_blank" rel="noreferrer" className="rounded-full px-4 py-2 text-sm text-white font-semibold" style={{ background: DARK }}>
+                  Send invoice on WhatsApp
+                </a>
+              </div>
+            ) : (
+              <button type="button" onClick={() => approve(selected)} disabled={!!busy} className="rounded-full px-4 py-2 text-sm text-white font-semibold mt-2" style={{ background: GREEN }}>
+                Approve payment & make invoice
               </button>
             )}
-
-            {/* ==================================================
-                DOWNLOAD INVOICE
-            ================================================== */}
-
-            {order.invoiceId && (
-              <button
-                className="w-full rounded-full p-4 text-white font-bold mt-5"
-
-                style={{
-                  background:
-                    "#3F6D3E",
-                }}
-
-                onClick={
-                  downloadInvoice
-                }
-
-                disabled={
-                  downloading
-                }
-              >
-                {downloading
-                  ? "Generating Invoice..."
-                  : "Download Invoice PDF"}
-              </button>
-            )}
-
-            {/* ==================================================
-                WHATSAPP
-            ================================================== */}
-
-            {order.invoiceId && (
-              <button
-                className="w-full rounded-full p-4 text-white font-bold mt-3"
-
-                style={{
-                  background:
-                    "#2A2016",
-                }}
-
-                onClick={
-                  sendInvoiceOnWhatsApp
-                }
-              >
-                Send Confirmation via WhatsApp
-              </button>
+            {selected.invoiceId && (
+              <p className="text-xs opacity-70">WhatsApp can't attach files from a website: after the chat opens, attach the downloaded PDF.</p>
             )}
           </div>
         )}
+
+        {/* Payments to check */}
+        <section className="bg-white rounded-2xl p-5 shadow-sm">
+          <h2 className="font-bold">Payments to check ({toCheck.length})</h2>
+          <p className="text-xs opacity-70 mb-3">The customer says they paid. Find the UTR and amount in your bank/UPI app, then approve.</p>
+          <div className="space-y-3">
+            {toCheck.length ? toCheck.map((o) => <OrderRow key={o.orderId} order={o} showUtr />) : <p className="text-sm opacity-70">Nothing to check right now.</p>}
+          </div>
+        </section>
+
+        {/* Find any order */}
+        <section className="bg-white rounded-2xl p-5 shadow-sm">
+          <h2 className="font-bold mb-2">Find an order</h2>
+          <div className="flex gap-2">
+            <input
+              className="flex-1 border rounded-lg p-3 font-mono"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && findOrder()}
+              placeholder="EO-ORD-00001"
+              aria-label="Order ID"
+            />
+            <button type="button" onClick={findOrder} disabled={busy === "find"} className="rounded-lg px-5 text-white" style={{ background: DARK }}>
+              {busy === "find" ? "Finding…" : "Find"}
+            </button>
+          </div>
+        </section>
+
+        {/* Saved but not paid */}
+        <section className="bg-white rounded-2xl p-5 shadow-sm">
+          <h2 className="font-bold">Waiting for payment ({unpaid.length})</h2>
+          <p className="text-xs opacity-70 mb-3">Orders saved without a UTR yet. If a customer paid but sent the UTR on WhatsApp instead, you can approve here.</p>
+          <div className="space-y-3">
+            {unpaid.length ? unpaid.map((o) => <OrderRow key={o.orderId} order={o} />) : <p className="text-sm opacity-70">No unpaid orders.</p>}
+          </div>
+        </section>
       </div>
     </div>
   );
