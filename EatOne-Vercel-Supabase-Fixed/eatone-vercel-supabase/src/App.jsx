@@ -588,6 +588,52 @@ export default function EatOneSite() {
         </div>
       </section>
 
+      {/* Gentle scrolling ribbon (stops when "reduce motion" is on) */}
+      <div className="overflow-hidden py-3 border-y" style={{ background: DARK, borderColor: "#2A201622" }} aria-hidden="true">
+        <div className="eo-marquee flex w-max gap-8 whitespace-nowrap text-xs md:text-sm font-semibold tracking-widest uppercase" style={{ color: "#F8F3E9" }}>
+          {[0, 1].map((copy) => (
+            <div key={copy} className="flex gap-8">
+              {["Little bites, big joy", "Thoughtfully made", "Snack happy, every day", "Made with love in Bangalore"].map((t) => (
+                <span key={t} className="flex items-center gap-8">{t} <span style={{ color: STAR_GOLD }}>✳</span></span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <section id="products" className="max-w-6xl mx-auto px-5 py-16 md:py-20 scroll-mt-24">
+        <div className="text-center mb-8">
+          <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Mix & match</div>
+          <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Pick your favourite, then a size.</h2>
+          <p className="text-sm mt-2" style={{ color: MUTED }}>Every pack lists its ingredients and allergens. Tap "Ingredients &amp; allergens" on any product.</p>
+        </div>
+
+        <div className="flex flex-wrap justify-center gap-2 mb-8" role="group" aria-label="Filter by category">
+          {["All", ...CATEGORIES].map((c) => {
+            const count = c === "All" ? products.length : products.filter((p) => p.category === c).length;
+            const on = category === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCategory(c)}
+                aria-pressed={on}
+                className="rounded-full px-4 py-2 text-sm font-semibold border transition"
+                style={on ? { background: DARK, color: "white", borderColor: DARK } : { borderColor: "#2A201633", color: DARK }}
+              >
+                {c === "All" ? "All snacks" : c} <span className="opacity-60">({count})</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {shownProducts.map((p) => (
+            <ProductCard key={p.id} product={p} onAdd={addToCart} hopKey={lastAdded.id === p.id ? lastAdded.n : 0} />
+          ))}
+        </div>
+      </section>
+
       {/* REELS */}
       <section id="reels" className="max-w-6xl mx-auto px-5 py-16 md:py-20 scroll-mt-24">
         <div className="flex items-end justify-between mb-8">
@@ -639,51 +685,6 @@ export default function EatOneSite() {
             <span className="text-xs mt-2 text-white/85">Follow @eat.one1 for recipes, unboxings and new flavours</span>
             <span className="mt-4 rounded-full bg-white px-4 py-1.5 text-xs font-semibold" style={{ color: DARK }}>Follow on Instagram</span>
           </a>
-        </div>
-      </section>
-      {/* Gentle scrolling ribbon (stops when "reduce motion" is on) */}
-      <div className="overflow-hidden py-3 border-y" style={{ background: DARK, borderColor: "#2A201622" }} aria-hidden="true">
-        <div className="eo-marquee flex w-max gap-8 whitespace-nowrap text-xs md:text-sm font-semibold tracking-widest uppercase" style={{ color: "#F8F3E9" }}>
-          {[0, 1].map((copy) => (
-            <div key={copy} className="flex gap-8">
-              {["Little bites, big joy", "Thoughtfully made", "Snack happy, every day", "Made with love in Bangalore"].map((t) => (
-                <span key={t} className="flex items-center gap-8">{t} <span style={{ color: STAR_GOLD }}>✳</span></span>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <section id="products" className="max-w-6xl mx-auto px-5 py-16 md:py-20 scroll-mt-24">
-        <div className="text-center mb-8">
-          <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Mix & match</div>
-          <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Pick your favourite, then a size.</h2>
-          <p className="text-sm mt-2" style={{ color: MUTED }}>Every pack lists its ingredients and allergens. Tap "Ingredients &amp; allergens" on any product.</p>
-        </div>
-
-        <div className="flex flex-wrap justify-center gap-2 mb-8" role="group" aria-label="Filter by category">
-          {["All", ...CATEGORIES].map((c) => {
-            const count = c === "All" ? products.length : products.filter((p) => p.category === c).length;
-            const on = category === c;
-            return (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setCategory(c)}
-                aria-pressed={on}
-                className="rounded-full px-4 py-2 text-sm font-semibold border transition"
-                style={on ? { background: DARK, color: "white", borderColor: DARK } : { borderColor: "#2A201633", color: DARK }}
-              >
-                {c === "All" ? "All snacks" : c} <span className="opacity-60">({count})</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {shownProducts.map((p) => (
-            <ProductCard key={p.id} product={p} onAdd={addToCart} hopKey={lastAdded.id === p.id ? lastAdded.n : 0} />
-          ))}
         </div>
       </section>
 
