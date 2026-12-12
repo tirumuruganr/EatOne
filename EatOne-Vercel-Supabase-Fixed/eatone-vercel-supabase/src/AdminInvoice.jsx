@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { generateInvoicePDF } from "./generateInvoicePDF.js";
-import { getOrder, listOrders, confirmPayment } from "./orderApi.js";
+import { getOrder, listOrders, confirmPayment, saveTracking } from "./orderApi.js";
+import { COURIERS, findCourier, cleanTrackingId } from "./shared/couriers.js";
 
 const FOUNDER_NAME = "Manisha D Shetty";
 const DARK = "#2A2016";
@@ -68,15 +69,61 @@ function whatsappInvoiceLink(order) {
   return `https://wa.me/${fullPhone}?text=${encodeURIComponent(msg)}`;
 }
 
+function whatsappTrackingLink(order) {
+  const courier = findCourier(order.courier);
+  const phone = String(order.customer?.phone || "").replace(/\D/g, "");
+  const fullPhone = phone.length === 10 ? `91${phone}` : phone;
+  const trackPage = `${window.location.origin}/track?order=${encodeURIComponent(order.orderId)}`;
+  const msg = [
+    `Hi ${order.customer?.name || ""},`,
+    "",
+    "Your EAT ONE order is on its way!",
+    "",
+    `Order ID: ${order.orderId}`,
+    `Courier: ${courier?.name || order.courier}`,
+    `Tracking number: ${order.trackingId}`,
+    "",
+    `Track your parcel: ${trackPage}`,
+    courier?.prefillsNumber ? `Or on ${courier.name}: ${courier.url(order.trackingId)}` : `Or on ${courier?.name}: ${courier?.url(order.trackingId)} (paste the tracking number there)`,
+    "",
+    "Thank you for ordering from EAT ONE.",
+  ].join("\n");
+  return `https://wa.me/${fullPhone}?text=${encodeURIComponent(msg)}`;
+}
+
 export default function AdminInvoice() {
   const [adminKey, setAdminKey] = useState(readKey);
   const [passwordInput, setPasswordInput] = useState("");
   const [toCheck, setToCheck] = useState([]); // customer submitted a UTR
   const [unpaid, setUnpaid] = useState([]); // order saved, no UTR yet
+  const [toShip, setToShip] = useState([]); // paid, no tracking yet
   const [selected, setSelected] = useState(null);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [courierKey, setCourierKey] = useState("");
+  const [trackingInput, setTrackingInput] = useState("");
+
+  // When a different order is opened, fill the dispatch form from it
+  useEffect(() => {
+    setCourierKey(selected?.courier || "");
+    setTrackingInput(selected?.trackingId || "");
+  }, [selected?.orderId, selected?.courier, selected?.trackingId]);
+
+  const dispatch = async () => {
+    try {
+      setBusy("ship");
+      setMessage("");
+      const saved = await saveTracking({ orderId: selected.orderId, courier: courierKey, trackingId: trackingInput }, adminKey);
+      setSelected(saved);
+      setMessage(`Tracking saved for ${saved.orderId}. Now send it to the customer on WhatsApp.`);
+      refresh();
+    } catch (error) {
+      if (!handleAuthError(error)) setMessage(`Could not save tracking: ${error.message}`);
+    } finally {
+      setBusy("");
+    }
+  };
 
   const handleAuthError = useCallback((error) => {
     if (error?.status === 401) {
@@ -92,9 +139,12 @@ export default function AdminInvoice() {
     if (!key) return;
     try {
       setBusy("refresh");
-      const [submitted, pending] = await Promise.all([listOrders("utr_submitted", key), listOrders("pending", key)]);
+      const [submitted, pending, paid] = await Promise.all([
+        listOrders("utr_submitted", key), listOrders("pending", key), listOrders("paid", key),
+      ]);
       setToCheck(submitted);
       setUnpaid(pending);
+      setToShip(paid.filter((o) => !o.trackingId));
     } catch (error) {
       if (!handleAuthError(error)) setMessage(`Could not load orders: ${error.message}`);
     } finally {
@@ -127,6 +177,7 @@ export default function AdminInvoice() {
     setSelected(null);
     setToCheck([]);
     setUnpaid([]);
+    setToShip([]);
   };
 
   const findOrder = async () => {
@@ -293,6 +344,54 @@ export default function AdminInvoice() {
             {selected.invoiceId && (
               <p className="text-xs opacity-70">WhatsApp can't attach files from a website: after the chat opens, attach the downloaded PDF.</p>
             )}
+
+            {selected.invoiceId && (
+              <div className="border-t pt-3 mt-2">
+                <h3 className="font-semibold text-sm">Dispatch: courier & tracking</h3>
+                {selected.trackingId && (
+                  <p className="text-xs opacity-70 mt-0.5">
+                    Shipped {when(selected.shippedAt)} with {findCourier(selected.courier)?.name}. You can correct it below.
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {COURIERS.map((c) => (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => setCourierKey(c.key)}
+                      aria-pressed={courierKey === c.key}
+                      className="rounded-full px-3 py-1.5 text-xs font-semibold border"
+                      style={courierKey === c.key ? { background: c.color, color: "white", borderColor: c.color } : { borderColor: "#2A201633" }}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-2 mt-2">
+                  <input
+                    className="flex-1 border rounded-lg p-2.5 font-mono text-sm"
+                    placeholder="Tracking / AWB / consignment number"
+                    value={trackingInput}
+                    onChange={(e) => setTrackingInput(cleanTrackingId(e.target.value))}
+                    aria-label="Tracking number"
+                  />
+                  <button
+                    type="button"
+                    onClick={dispatch}
+                    disabled={!courierKey || trackingInput.length < 6 || busy === "ship"}
+                    className="rounded-lg px-4 text-sm text-white font-semibold disabled:opacity-40"
+                    style={{ background: GREEN }}
+                  >
+                    {busy === "ship" ? "Saving…" : "Save"}
+                  </button>
+                </div>
+                {selected.trackingId && (
+                  <a href={whatsappTrackingLink(selected)} target="_blank" rel="noreferrer" className="inline-block mt-3 rounded-full px-4 py-2 text-sm text-white font-semibold" style={{ background: DARK }}>
+                    Send tracking on WhatsApp
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -302,6 +401,23 @@ export default function AdminInvoice() {
           <p className="text-xs opacity-70 mb-3">The customer says they paid. Find the UTR and amount in your bank/UPI app, then approve.</p>
           <div className="space-y-3">
             {toCheck.length ? toCheck.map((o) => <OrderRow key={o.orderId} order={o} showUtr />) : <p className="text-sm opacity-70">Nothing to check right now.</p>}
+          </div>
+        </section>
+
+        {/* Paid, waiting for a courier */}
+        <section className="bg-white rounded-2xl p-5 shadow-sm">
+          <h2 className="font-bold">Ready to dispatch ({toShip.length})</h2>
+          <p className="text-xs opacity-70 mb-3">Paid orders without a tracking number yet.</p>
+          <div className="space-y-2">
+            {toShip.length ? toShip.map((o) => (
+              <div key={o.orderId} className="flex flex-wrap items-center justify-between gap-2 border rounded-xl p-3">
+                <div className="text-sm">
+                  <span className="font-mono font-bold">{o.orderId}</span> · {o.customer?.name} · {o.customer?.pincode}
+                  <div className="text-xs opacity-70">{(o.items || []).map((i) => `${i.description} (${i.quantity})`).join(", ")}</div>
+                </div>
+                <button type="button" onClick={() => setSelected(o)} className="rounded-full px-4 py-2 text-sm border">Add tracking</button>
+              </div>
+            )) : <p className="text-sm opacity-70">Nothing waiting to ship.</p>}
           </div>
         </section>
 

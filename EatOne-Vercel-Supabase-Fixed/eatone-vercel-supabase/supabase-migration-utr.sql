@@ -1,4 +1,4 @@
--- EAT ONE: UPI + UTR payment step
+-- EAT ONE: UPI + UTR payment step and courier tracking
 -- Run this ONCE in Supabase -> SQL Editor (on the project that already has the "orders" table).
 -- Safe to run again: every statement checks before changing anything. No existing order is deleted.
 
@@ -22,6 +22,11 @@ end $$;
 
 -- 4. Fast lookups for the admin "Payments to check" list
 create index if not exists orders_payment_status_idx on public.orders (payment_status, created_at desc);
+
+-- 5. Courier tracking (filled in by the admin when the parcel is dispatched)
+alter table public.orders add column if not exists courier text;
+alter table public.orders add column if not exists tracking_id text;
+alter table public.orders add column if not exists shipped_at timestamptz;
 
 -- mark_order_paid_and_invoice() from supabase-schema.sql is unchanged:
 -- it still locks the order, gives the next EO-INV number once, and marks it paid.

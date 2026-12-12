@@ -377,6 +377,7 @@ export default function EatOneSite() {
             <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
               <button type="button" onClick={() => scrollToId("why")} className="hover:opacity-70">Why</button>
               <button type="button" onClick={() => scrollToId("faq")} className="hover:opacity-70">FAQ</button>
+              <a href="/track" className="hover:opacity-70">Track order</a>
             </nav>
             <button
               onClick={() => setCartOpen(true)}
@@ -399,6 +400,7 @@ export default function EatOneSite() {
             <button type="button" className="text-left" onClick={() => scrollToId("nutrition")}>Nutrition</button>
             <button type="button" className="text-left" onClick={() => scrollToId("why")}>Why</button>
             <button type="button" className="text-left" onClick={() => scrollToId("faq")}>FAQ</button>
+            <a href="/track">Track order</a>
           </nav>
         )}
       </header>
@@ -695,6 +697,7 @@ export default function EatOneSite() {
               <button type="button" className="block hover:opacity-70 text-left" onClick={() => scrollToId("products")}>Order Now</button>
               <button type="button" className="block hover:opacity-70 text-left" onClick={() => scrollToId("why")}>Why EAT ONE</button>
               <button type="button" className="block hover:opacity-70 text-left" onClick={() => scrollToId("faq")}>FAQs</button>
+              <a href="/track" className="block hover:opacity-70">Track your order</a>
             </div>
           </div>
           <div>

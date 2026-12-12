@@ -60,6 +60,8 @@ export function toOrder(row) {
     paymentStatus: row.payment_status,
     invoiceId: row.invoice_id,
     utrSubmittedAt: row.utr_submitted_at,
+    trackingId: row.tracking_id,
+    shippedAt: row.shipped_at,
     paidAt: row.paid_at,
     createdAt: row.created_at,
   };

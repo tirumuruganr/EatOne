@@ -60,3 +60,23 @@ export async function confirmPayment(orderId, adminKey) {
   });
   return readJson(res);
 }
+
+export async function saveTracking({ orderId, courier, trackingId }, adminKey) {
+  const res = await fetch(`${API_BASE}/ship`, {
+    method: "POST",
+    headers: adminHeaders(adminKey, { "Content-Type": "application/json" }),
+    body: JSON.stringify({ orderId, courier, trackingId }),
+  });
+  return readJson(res);
+}
+
+/* ---------------- Customer tracking ---------------- */
+
+export async function trackOrder({ orderId, phone }) {
+  const res = await fetch(`${API_BASE}/track`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderId, phone }),
+  });
+  return readJson(res);
+}

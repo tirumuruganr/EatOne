@@ -14,6 +14,9 @@ create table if not exists public.orders (
   utr text,
   utr_submitted_at timestamptz,
   invoice_id text unique,
+  courier text,
+  tracking_id text,
+  shipped_at timestamptz,
   created_at timestamptz not null default now(),
   paid_at timestamptz
 );
