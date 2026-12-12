@@ -346,7 +346,32 @@ export default function EatOneSite() {
       ? Number(shipping.deliveryCharge)
       : 0;
   const total = itemsTotal + shippingCharge;
-  const addressComplete = validName && validPhone && address.line.trim().length >= 5 && validPincode && shipping && !shipping.error;
+  const detailsComplete = validName && validPhone && address.line.trim().length >= 5 && validPincode;
+  const addressComplete = detailsComplete && shipping && !shipping.error;
+  // Heavy orders (over 2 kg, or over 1.5 kg to North India) have no shipping price in the
+  // table. The customer sends the order on WhatsApp and EAT ONE replies with the shipping
+  // charge and payment details. Nothing is saved in Supabase for these.
+  const needsShippingQuote = cart.length > 0 && validPincode && Boolean(shipping?.error);
+  const weightLabel = totalWeightGrams >= 1000 ? `${+(totalWeightGrams / 1000).toFixed(2)} kg` : `${totalWeightGrams} gm`;
+  const quoteWhatsAppLink = () => {
+    const lines = cart.map((c) => {
+      const p = products.find((x) => x.id === c.productId);
+      return `• ${p ? p.name : "Ladoo"} (${c.tierLabel}) × ${c.qty} — Rs.${c.price * c.qty}`;
+    });
+    const msg = [
+      "Hi EAT ONE! I'd like to place a large order. Please tell me the shipping charge.",
+      "",
+      ...lines,
+      `Items total: Rs.${itemsTotal}`,
+      `Total weight: ${weightLabel}`,
+      "",
+      `Name: ${address.name.trim()}`,
+      `Phone: ${address.phone}`,
+      `Address: ${address.line.trim()}`,
+      `Pincode: ${address.pincode}`,
+    ].join("\n");
+    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+  };
 
 
 
@@ -1147,29 +1172,54 @@ export default function EatOneSite() {
                     : address.pincode.trim().length < 6
                     ? "Enter pincode"
                     : shipping?.error
-                    ? "To be confirmed"
+                    ? "We'll tell you on WhatsApp"
                     : `₹${shipping.deliveryCharge}`}
                 </span>
               </div>
               <div className="flex justify-between text-sm font-semibold mb-4 pt-2 border-t" style={{ borderColor: "#2A201615" }}>
                 <span>Total</span>
-                <span className="eo-mono font-bold text-base">₹{total}</span>
+                <span className="eo-mono font-bold text-base">₹{total}{needsShippingQuote ? " + shipping" : ""}</span>
               </div>
+              {needsShippingQuote ? (
+                <>
+                  <a
+                    href={detailsComplete ? quoteWhatsAppLink() : "#"}
+                    target={detailsComplete ? "_blank" : undefined}
+                    rel="noreferrer"
+                    onClick={(e) => {
+                      if (!detailsComplete) {
+                        e.preventDefault();
+                        showToast("Fill in your name, phone and address first");
+                      }
+                    }}
+                    className="w-full flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white"
+                    style={{ background: detailsComplete ? "#25D366" : "#25D36677", cursor: detailsComplete ? "pointer" : "not-allowed" }}
+                  >
+                    <MessageCircle size={16} /> Send order on WhatsApp
+                  </a>
+                  <p className="text-[11px] text-center mt-3" style={{ color: "#2A201688" }}>
+                    Big box! ({weightLabel}) Shipping for this weight is worked out by hand. Send your order and we'll reply on WhatsApp with the shipping charge and how to pay.
+                  </p>
+                </>
+              ) : (
+                <>
               <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  if (cart.length && addressComplete && !placing) placeOrder();
-                }}
-                className="w-full flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white"
-                style={{ background: cart.length && addressComplete ? "#3F6D3E" : "#3F6D3E55", cursor: cart.length && addressComplete ? "pointer" : "not-allowed" }}
-              >
-                <ShieldCheck size={16} /> {placing ? "Placing your order…" : `Place order & pay ₹${total}`}
-              </a>
-              
-              <p className="text-[11px] text-center mt-3" style={{ color: "#2A201666" }}>
-                {cart.length && !addressComplete ? "Fill in your delivery details to continue" : "You'll get an Order ID, then pay by UPI"}
-              </p>
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (cart.length && addressComplete && !placing) placeOrder();
+                    }}
+                    className="w-full flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white"
+                    style={{ background: cart.length && addressComplete ? "#3F6D3E" : "#3F6D3E55", cursor: cart.length && addressComplete ? "pointer" : "not-allowed" }}
+                  >
+                    <ShieldCheck size={16} /> {placing ? "Placing your order…" : `Place order & pay ₹${total}`}
+                  </a>
+                  
+                  <p className="text-[11px] text-center mt-3" style={{ color: "#2A201666" }}>
+                    {cart.length && !addressComplete ? "Fill in your delivery details to continue" : "You'll get an Order ID, then pay by UPI"}
+                  </p>
+                </>
+              )}
             </div>
           </div>
         </div>

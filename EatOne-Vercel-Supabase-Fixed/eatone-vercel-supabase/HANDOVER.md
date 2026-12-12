@@ -156,7 +156,7 @@ To change a product photo, upload a square picture to `public/products/` and set
 ```
 bangalore: { "1kg": 100, "1.5kg": 140, "2kg": 180 },
 ```
-Change the numbers. Weight bands: up to 950 g → "1kg", 951–1450 g → "1.5kg", 1451–2000 g → "2kg". Above 2 kg the checkout asks the customer to contact you. (Raised by ₹20 on 12 Dec 2026.)
+Change the numbers. Weight bands: up to 950 g → "1kg", 951–1450 g → "1.5kg", 1451–2000 g → "2kg". Above 2 kg (and above 1.5 kg for North India, where the "2kg" price is empty) the checkout shows a **Send order on WhatsApp** button instead of payment: you get the items, weight, name, phone and address, and reply with the shipping charge and UPI details. These orders are **not** saved in Supabase and get no automatic invoice. To make them normal orders, fill in the missing price (e.g. `"2kg": 460`) or add a bigger band in `getShippingWeight`. (Raised by ₹20 on 12 Dec 2026.)
 
 ### 5.4 FAQ text: `src/App.jsx`, the list starting `const faqs = [`
 Each line is `{ q: "Question?", a: "Answer." },`. Edit the text inside the quotes.
@@ -202,7 +202,7 @@ Supabase's free plan pauses a project after about a week without activity. To pr
 | No "Sign in with Google" button | Browser blocking Google, or no internet | Reload; try Chrome; turn off ad-blockers for the admin page |
 | Admin: "Wrong admin password" (password mode) | Typo, or you changed it | Check/replace `ADMIN_PASSWORD` in Vercel → Redeploy |
 | "UTR was already used for another order" | Same screenshot sent for two orders, or typo | Check the screenshot and your bank; don't approve a reused payment |
-| Shipping shows "To be confirmed" / order blocked | Box heavier than 2 kg | Customer splits the order or contacts you on WhatsApp |
+| Customer sends a "large order" WhatsApp instead of paying | Box heavier than 2 kg (1.5 kg for North India) | Reply with shipping + total; take payment by UPI and make the invoice by hand |
 | Vercel deployment says **Error** after an edit | Broken quote/comma in your edit | Open the file on GitHub, compare with the previous version (History), fix. Live site keeps working meanwhile |
 | A photo doesn't show | Wrong file name or folder | File names are case-sensitive: `wedding-glow.jpg` ≠ `Wedding-Glow.JPG` |
 | Courier link stopped working | Courier changed its website | Update its `url` in `src/shared/couriers.js` |
