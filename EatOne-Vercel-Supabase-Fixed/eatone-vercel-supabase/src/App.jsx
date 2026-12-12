@@ -344,8 +344,10 @@ function HeroArt() {
   return (
     <div className="flex items-end justify-center gap-3 md:gap-4">
       {sizes.map((s, i) => (
-        <div key={i} className="rounded-full shadow-lg" style={{ transform: i === 2 ? "translateY(-8px)" : "none" }}>
-          <Ladoo size={s + 30} seed={i + 1} />
+        <div key={i} style={{ transform: i === 2 ? "translateY(-8px)" : "none" }}>
+          <div className="eo-float rounded-full shadow-lg" style={{ animationDelay: `${-i * 1.1}s` }}>
+            <Ladoo size={s + 30} seed={i + 1} />
+          </div>
         </div>
       ))}
     </div>
@@ -372,6 +374,7 @@ export default function EatOneSite() {
   const [selectedTier, setSelectedTier] = useState({});
   const [expandedSizes, setExpandedSizes] = useState({});
   const [cart, setCart] = useState([]);
+  const [addPulse, setAddPulse] = useState(0); // bumps on every "Add to your box" to replay the hop/pop
   const [openFaq, setOpenFaq] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -402,6 +405,7 @@ export default function EatOneSite() {
   const visibleTiers = isExpanded ? activeProduct.prices : activeProduct.prices.slice(0, DEFAULT_VISIBLE_TIERS);
 
   const addToCart = (product, tier) => {
+    setAddPulse((n) => n + 1);
     const key = `${product.id}-${tier.quantity}`;
     setCart((prev) => {
       const existing = prev.find((c) => c.key === key);
@@ -546,6 +550,16 @@ export default function EatOneSite() {
         .eo-input:focus { outline: none; border-color: #CB6A35; }
         @keyframes orbit-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         @keyframes orbit-counter-spin { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
+        /* Ladoo motion: small, slow, transform-only, never blocks clicks */
+        @keyframes eo-float { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-6px) rotate(4deg); } }
+        @keyframes eo-hop { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-10px) scale(1.04) rotate(-6deg); } 70% { transform: translateY(0) scale(0.98); } 100% { transform: translateY(0) scale(1); } }
+        @keyframes eo-pop { 0% { transform: scale(1); } 45% { transform: scale(1.3); } 100% { transform: scale(1); } }
+        .eo-float { animation: eo-float 5.5s ease-in-out infinite; will-change: transform; }
+        .eo-hop { animation: eo-hop 0.55s ease-out 1; }
+        .eo-pop { animation: eo-pop 0.4s ease-out 1; }
+        @media (prefers-reduced-motion: reduce) {
+          .eo-float, .eo-hop, .eo-pop, [style*="orbit-spin"], .nutrient-revolving > * { animation: none !important; }
+        }
         html, body { overflow-x: hidden; max-width: 100%; }
       `}</style>
 
@@ -579,7 +593,7 @@ export default function EatOneSite() {
               <ShoppingBag size={16} />
               <span className="hidden sm:inline">Your box</span>
               {itemCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: "#B65C3F" }}>
+                <span key={addPulse} className={`absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold text-white ${addPulse ? "eo-pop" : ""}`} style={{ background: "#B65C3F" }}>
                   {itemCount}
                 </span>
               )}
@@ -693,7 +707,9 @@ export default function EatOneSite() {
         <div className="rounded-3xl p-6 md:p-9" style={{ background: CREAM_ALT }}>
           <div className="flex flex-col md:flex-row md:items-start gap-6 md:gap-10">
             <div className="flex items-center gap-4 md:w-72 shrink-0">
-              <Ladoo size={activeProduct.image ? 112 : 72} seed={activeProduct.id} src={activeProduct.image || LADOO_IMAGE} alt={activeProduct.name} />
+              <span key={addPulse} className={`shrink-0 ${addPulse ? "eo-hop" : ""}`}>
+                <Ladoo size={activeProduct.image ? 112 : 72} seed={activeProduct.id} src={activeProduct.image || LADOO_IMAGE} alt={activeProduct.name} />
+              </span>
               <div>
                 <h3 className="eo-display text-xl font-semibold leading-tight">{activeProduct.name}</h3>
                 <p className="text-sm mt-1.5" style={{ color: MUTED }}>{activeProduct.blurb}</p>
