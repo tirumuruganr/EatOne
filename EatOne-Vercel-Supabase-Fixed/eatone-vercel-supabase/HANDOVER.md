@@ -54,7 +54,11 @@ Optional:
 ### Customer side (automatic)
 1. Picks products and sizes → **Your box** → fills name, phone, address, pincode.
 2. Taps **Place order & pay**. The website checks prices and shipping itself, saves the order in Supabase and gives the next **Order ID** (`EO-ORD-00001`, `00002`, ...). Status = **pending**.
-3. Pays by UPI: on a phone the **Pay with GPay / PhonePe / Paytm** button opens their app with your UPI ID and the exact amount; on a computer they scan the QR code.
+3. Pays by UPI. Your UPI ID and the exact amount are filled in automatically:
+   - **Android:** the list of UPI apps on the phone pops up **by itself** right after "Place order & pay" (if the phone blocks that, the big **Pay ₹... ** button does the same).
+   - **iPhone:** iPhones have no app list for UPI links, so the customer taps **Google Pay**, **PhonePe** or **Paytm**.
+   - **Computer:** a QR code to scan with any UPI app.
+   - Inside Instagram's built-in browser the app sometimes doesn't open; the screen then tells the customer to copy the UPI ID and pay manually, or open the page in Chrome/Safari.
 4. Taps **Send screenshot on WhatsApp** → WhatsApp opens to your number with the Order ID and amount already typed → they attach the payment screenshot and send.
    (Optional: they can type the 12-digit UTR on the site instead. Status becomes **utr_submitted**.)
 
@@ -76,6 +80,8 @@ Re-download any invoice later: admin → **Find an order** → type the Order ID
 | DTDC, India Post, The Professional Couriers | Copies the number and opens the courier's tracking page; the customer pastes it (these sites need a captcha or have no link for it) |
 
 ---
+
+**About your UPI ID:** payment links with a pre-filled amount are designed for business (merchant) UPI IDs. With a personal UPI ID most payments go through, but some apps or banks occasionally refuse a pre-filled payment "for security reasons". If customers report this, they can still pay by typing your UPI ID in their app. For fewer failures, create a free business UPI ID (for example PhonePe Business, Paytm for Business or Google Pay for Business) and put it in `src/shared/business.js`.
 
 ## 4. Rules that keep the system safe
 

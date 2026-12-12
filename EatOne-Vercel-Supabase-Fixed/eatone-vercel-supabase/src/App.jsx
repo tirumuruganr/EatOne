@@ -29,16 +29,47 @@ const REELS = [
   { url: "https://www.instagram.com/eat.one1/reel/DY8t5rsTG-V/", title: "A little comfort for her tough days", cover: "/reels/reel-3.jpg", fallback: "/products/chocolate-hazelnut-sugar-free.jpg" },
 ];
 
-function upiLink(order) {
-  const params = new URLSearchParams({
+// Which kind of device is the customer on? (Android shows a UPI app chooser; iPhone needs one button per app)
+function deviceKind() {
+  if (typeof navigator === "undefined") return "desktop";
+  const ua = navigator.userAgent || "";
+  if (/Android/i.test(ua)) return "android";
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return "ios";
+  return "desktop";
+}
+
+// iPhone: each UPI app has its own link prefix (upi://pay alone opens no app list on iOS)
+const IOS_UPI_APPS = [
+  { name: "Google Pay", prefix: "tez://upi/pay?" },
+  { name: "PhonePe", prefix: "phonepe://pay?" },
+  { name: "Paytm", prefix: "paytmmp://pay?" },
+];
+
+function upiParams(order) {
+  return new URLSearchParams({
     pa: UPI_ID,
     pn: UPI_PAYEE_NAME,
     am: Number(order.total).toFixed(2),
     cu: "INR",
     tn: `EAT ONE ${order.orderId}`,
-  });
-  return `upi://pay?${params.toString()}`;
+  }).toString();
 }
+
+// Opens a payment app link (a real link click works more reliably than changing the page address)
+function openPaymentApp(url) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.rel = "noopener";
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function upiLink(order) {
+  return `upi://pay?${upiParams(order)}`;
+}
+
 
 function loadSavedOrder() {
   try { return JSON.parse(sessionStorage.getItem("eo-placed-order") || "null"); } catch { return null; }
@@ -274,6 +305,9 @@ export default function EatOneSite() {
       setUtr("");
       setUtrError("");
       setPayOpen(true);
+      // Android: open the UPI app chooser straight away (same tap as "Place order & pay").
+      // If the phone blocks it, the big "Pay" button on the payment screen does the same.
+      if (deviceKind() === "android") setTimeout(() => openPaymentApp(upiLink(placed)), 350);
     } catch (error) {
       console.error("Order creation failed:", error);
       showToast(`Could not place order: ${error.message || "Please try again."}`);
@@ -827,17 +861,38 @@ export default function EatOneSite() {
             {placedOrder.status === "pending" ? (
               <>
                 <h3 className="mt-5 font-semibold">1. Pay ₹{placedOrder.total} by UPI</h3>
-                <a
-                  href={upiLink(placedOrder)}
-                  className="mt-2 w-full md:hidden flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white"
-                  style={{ background: SAGE_GREEN }}
-                >
-                  Pay with GPay / PhonePe / Paytm
-                </a>
+                {deviceKind() === "ios" ? (
+                  <>
+                    <p className="text-xs mt-1" style={{ color: MUTED }}>Tap your UPI app. The amount and our UPI ID are filled in for you.</p>
+                    <div className="mt-2 grid grid-cols-3 gap-2">
+                      {IOS_UPI_APPS.map((app) => (
+                        <a
+                          key={app.name}
+                          href={`${app.prefix}${upiParams(placedOrder)}`}
+                          className="flex items-center justify-center rounded-2xl px-2 py-3 text-xs font-semibold text-white text-center"
+                          style={{ background: SAGE_GREEN }}
+                        >
+                          {app.name}
+                        </a>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <a
+                    href={upiLink(placedOrder)}
+                    className="mt-2 w-full md:hidden flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white"
+                    style={{ background: SAGE_GREEN }}
+                  >
+                    Pay ₹{placedOrder.total} with GPay / PhonePe / Paytm
+                  </a>
+                )}
                 <div className="hidden md:flex flex-col items-center mt-2">
                   {qrDataUrl && <img src={qrDataUrl} alt={`UPI QR code to pay ₹${placedOrder.total}`} width={180} height={180} />}
                   <span className="text-xs mt-1" style={{ color: MUTED }}>Scan with any UPI app</span>
                 </div>
+                <p className="text-xs mt-3 text-center md:hidden" style={{ color: MUTED }}>
+                  App didn't open? (Common inside Instagram.) Copy our UPI ID below and pay ₹{placedOrder.total} from your UPI app, or open this page in Chrome / Safari.
+                </p>
                 <div className="mt-2 flex items-center justify-center gap-2 text-xs" style={{ color: MUTED }}>
                   UPI ID: <span className="eo-mono" style={{ color: DARK }}>{UPI_ID}</span>
                   <button type="button" onClick={() => copyText(UPI_ID, "UPI ID")} aria-label="Copy UPI ID"><Copy size={13} /></button>
