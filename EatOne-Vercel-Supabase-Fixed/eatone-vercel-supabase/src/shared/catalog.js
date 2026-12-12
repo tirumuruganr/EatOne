@@ -121,6 +121,7 @@ export const CATEGORIES = ["Nutrition laddoos", "Granola", "Nuts & seeds"];
 export const products = [
   {
     id: 1,
+    image: "/products/multi-nutrition.jpg",
     name: "Multi-Nutrition Ladoo",
     blurb: "A wholesome blend of seeds, nuts, dates and pure ghee for everyday nutrition.",
     category: "Nutrition laddoos",
@@ -144,6 +145,7 @@ export const products = [
   },
   {
     id: 2,
+    image: "/products/extra-dry-fruit.jpg",
     name: "Multi-Nutrition Ladoo (Extra Dry Fruit)",
     blurb: "A premium blend enriched with extra dry fruits for enhanced nutrition and taste.",
     category: "Nutrition laddoos",
@@ -167,6 +169,7 @@ export const products = [
   },
   {
     id: 3,
+    image: "/products/gond-poppy.jpg",
     name: "Post-Partum Gond-Poppy Ladoo",
     blurb: "A traditional, nutrient-rich recipe crafted for strength and nourishment.",
     category: "Nutrition laddoos",
