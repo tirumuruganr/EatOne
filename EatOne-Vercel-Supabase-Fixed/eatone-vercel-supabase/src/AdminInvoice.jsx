@@ -369,10 +369,10 @@ export default function AdminInvoice() {
   /* ---------------- Login ---------------- */
   if (!adminKey) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4" style={{ background: CREAM, color: DARK }}>
-        <div className="w-full max-w-sm bg-white rounded-2xl p-6 shadow-sm">
-          <img src="/eatone-logo.png" alt="EAT ONE" className="h-10 object-contain" />
-          <h1 className="text-xl font-bold mt-3">Admin</h1>
+      <div className="min-h-screen flex items-start justify-center px-4 pt-8 md:pt-14" style={{ background: CREAM, color: DARK }}>
+        <div className="w-full max-w-sm bg-white rounded-2xl p-6 shadow-sm text-center">
+          <img src="/eatone-logo.png" alt="EAT ONE" className="h-20 mx-auto object-contain" />
+          <h1 className="text-xl font-bold mt-4">Admin</h1>
 
           {authMode === null && <p className="text-sm opacity-70 mt-2">Loading…</p>}
 
@@ -387,7 +387,6 @@ export default function AdminInvoice() {
           {authMode === "password" && (
             <form onSubmit={login}>
               <p className="text-sm opacity-70 mt-1">Enter the admin password.</p>
-              <p className="text-xs mt-1" style={{ color: "#B3261E" }}>Google sign-in is not set up yet (see HANDOVER.md).</p>
               <input
                 type="password"
                 autoComplete="current-password"
