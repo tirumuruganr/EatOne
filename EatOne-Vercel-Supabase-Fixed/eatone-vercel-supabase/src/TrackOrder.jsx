@@ -2,13 +2,13 @@ import React, { useEffect, useState } from "react";
 import { Check, Copy, ExternalLink, Package, Truck, CreditCard } from "lucide-react";
 import { trackOrder } from "./orderApi.js";
 import { COURIERS, findCourier, cleanTrackingId } from "./shared/couriers.js";
+import { WHATSAPP_NUMBER } from "./shared/business.js";
 
 const CREAM = "#F8F3E9";
 const DARK = "#2A2016";
 const MUTED = "#2A201699";
 const GREEN = "#3F6D3E";
 const ORANGE = "#CB6A35";
-const WHATSAPP_NUMBER = "918618401072";
 
 const when = (iso) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
 

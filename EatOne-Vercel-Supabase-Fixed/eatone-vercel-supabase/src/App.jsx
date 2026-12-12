@@ -6,6 +6,9 @@ import {
   parseTierGrams, inferRegionFromPincode,
 } from "./shared/catalog.js";
 import {
+  WHATSAPP_NUMBER, WHATSAPP_DISPLAY, UPI_ID, UPI_PAYEE_NAME, FSSAI_NUMBER, BRAND_INSTAGRAM,
+} from "./shared/business.js";
+import {
   Leaf, Flame, Heart, Sparkles, Check, Plus, Minus, X, Copy,
   MessageCircle, ChevronDown, ChevronUp, ShoppingBag, Nut, Phone, MapPin, ShieldCheck, Play, ArrowRight, Star, Menu
 } from "lucide-react";
@@ -13,16 +16,10 @@ import {
 /* ------------------------------------------------------------------
    EDIT THESE BEFORE GOING LIVE
 ------------------------------------------------------------------- */
-const WHATSAPP_NUMBER = "918618401072"; // WhatsApp business number, +91 country code included
-const WHATSAPP_DISPLAY = "+91 86184 01072";
-const BRAND_INSTAGRAM = "https://www.instagram.com/eat.one1/";
 const BRAND_LOGO = "/eatone-logo.png"; // served from public/, so it never breaks on redeploy
 const LADOO_IMAGE = "https://eatone.vercel.app/assets/ladoo-real-BUc1IaPf.png";
 const BOWL_IMAGE = "https://eatone.vercel.app/assets/ladoo-bowl-D35IW5oU.jpg";
-const FSSAI_NUMBER = "21226008002884";
-// UPI account that receives payments. Taken from eatone.store's payment settings; CHECK before going live.
-const UPI_ID = "manishashetty279@oksbi";
-const UPI_PAYEE_NAME = "Manisha Shetty";
+// WhatsApp number, UPI ID, FSSAI number: edit them in src/shared/business.js
 
 /* Instagram reels shown in "From our kitchen, to your feed".
    cover: put your own reel cover at public/reels/reel-N.jpg; until then the product photo (fallback) is shown. */
@@ -244,8 +241,6 @@ export default function EatOneSite() {
   const addressComplete = validName && validPhone && address.line.trim().length >= 5 && validPincode && shipping && !shipping.error;
 
 
-  // Business identity for invoices — edit before going live
-  const FOUNDER_NAME = "Manisha D Shetty";
 
   const placeOrder = async () => {
     if (placing) return;

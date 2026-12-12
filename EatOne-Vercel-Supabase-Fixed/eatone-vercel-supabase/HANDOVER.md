@@ -1,0 +1,210 @@
+# EAT ONE website: handover guide
+
+Written 12 December 2026. Everything you need to run, change and fix the website on your own.
+
+---
+
+## 1. What you have
+
+| Thing | Where | What it does |
+|---|---|---|
+| **Code** | GitHub: `tirumuruganr/EatOne`, folder `EatOne-Vercel-Supabase-Fixed/eatone-vercel-supabase` | The website, the admin page and the order system |
+| **Hosting** | Vercel, team **TIRU**, project **`eat-one4`** | Builds the code from GitHub and runs the website at **https://eat-one4.vercel.app** |
+| **Database** | Supabase (your project), table **`orders`** | Stores every order, payment, invoice number and tracking number |
+| **Settings / secrets** | Vercel → `eat-one4` → Settings → Environment Variables | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_PASSWORD`, optional `CRON_SECRET` |
+
+Pages on the website:
+
+| Page | Who | Address |
+|---|---|---|
+| Shop | Customers | `https://eat-one4.vercel.app/` |
+| Track order | Customers | `https://eat-one4.vercel.app/track` |
+| Admin | **Only you** (password) | `https://eat-one4.vercel.app/admin` |
+
+**Important: eatone.store is a different website.** It runs from another Vercel account and has its own admin. This code is not on eatone.store. If you ever point eatone.store at `eat-one4` (Vercel → `eat-one4` → Settings → Domains → Add), that **replaces** the current eatone.store site. Decide which site you keep before doing that.
+
+Other Vercel projects in the TIRU team (`eat-one3`, `eat-one-rw36`, `eatone-app`, `eatone-app-1`, `eatone-app-2`, `eat-one`) are old copies. `eat-one3` and `eat-one-rw36` are misconfigured and cannot take orders. Once `eat-one4` is live and working, you can delete them (Project → Settings → scroll to the bottom → Delete Project) so you never confuse them.
+
+---
+
+## 2. Go-live checklist (do once, in this order)
+
+1. **Database upgrade.** Supabase → your project → **SQL Editor** → New query → paste everything from the file `supabase-migration-utr.sql` → **Run**. It adds the UTR and courier columns. It is safe to run twice and does not delete any order.
+   *Do this before step 4, or new orders will fail.*
+2. **Admin password.** Vercel → `eat-one4` → Settings → Environment Variables → Add:
+   - Key: `ADMIN_PASSWORD`
+   - Value: a long password only you know (16+ characters, e.g. four random words and a number)
+   - Environments: Production (and Preview if you want to test previews)
+3. **(Recommended) Keep-alive secret.** Same place, add `CRON_SECRET` with any random 20+ characters. Then only Vercel's scheduler can call the keep-alive (section 6). You never need to type it anywhere else.
+4. **Put the new code live.** GitHub → open
+   `https://github.com/tirumuruganr/EatOne/compare/main...fix/restore-app-jsx`
+   → **Create pull request** → **Create pull request** again → **Squash and merge** → **Confirm**.
+   Vercel builds it automatically (about 1 minute). Check Vercel → `eat-one4` → **Deployments**: the top one should say **Ready**.
+5. **Check your details** in `src/shared/business.js` (section 5.1): WhatsApp number, **UPI ID**, FSSAI number, founder name.
+6. **Test once yourself.** Place one real order on the shop (the cheapest product), pay it, send the screenshot, approve it in `/admin`, check the invoice PDF, add a tracking number and open `/track`. This test uses up one order number and one invoice number; that is normal.
+
+Optional:
+- Upload Instagram reel covers as `public/reels/reel-1.jpg`, `reel-2.jpg`, `reel-3.jpg` (portrait pictures). Until then the product photos are shown.
+- Upload `public/products/granola.jpg` and `public/products/biotin-powder.jpg` (square photos). Until then those two products show no photo.
+
+---
+
+## 3. How every order works
+
+### Customer side (automatic)
+1. Picks products and sizes → **Your box** → fills name, phone, address, pincode.
+2. Taps **Place order & pay**. The website checks prices and shipping itself, saves the order in Supabase and gives the next **Order ID** (`EO-ORD-00001`, `00002`, ...). Status = **pending**.
+3. Pays by UPI: on a phone the **Pay with GPay / PhonePe / Paytm** button opens their app with your UPI ID and the exact amount; on a computer they scan the QR code.
+4. Taps **Send screenshot on WhatsApp** → WhatsApp opens to your number with the Order ID and amount already typed → they attach the payment screenshot and send.
+   (Optional: they can type the 12-digit UTR on the site instead. Status becomes **utr_submitted**.)
+
+### Your side (admin)
+5. Open `/admin`, log in with `ADMIN_PASSWORD`.
+6. **Check the money arrived in YOUR bank / UPI app.** Same amount, around the same time. *Never approve from the screenshot alone; fake payment screenshots are a common scam.*
+7. Find the order under **Check payment screenshots** (or **UTR entered by customer**). Optionally type the UTR from the screenshot in the box (this stops anyone reusing the same payment). Tap **Approve payment & make invoice** → OK.
+   - Order becomes **paid**, the next **Invoice No.** is created (`EO-INV-00001`, ...) and the **invoice PDF downloads**.
+8. Tap **Send invoice on WhatsApp** → chat opens with the customer → **attach the PDF you just downloaded** → send. (Websites cannot attach files to WhatsApp; this one step is manual.)
+9. Pack and ship. The order is now in **Ready to dispatch**. Tap **Add tracking** → choose the courier → type the tracking / AWB number → **Save**.
+10. Tap **Send tracking on WhatsApp** → send. The customer can track on `/track` with their Order ID + phone.
+
+Re-download any invoice later: admin → **Find an order** → type the Order ID → **Download invoice PDF**.
+
+### What each courier button does on the tracking page
+| Courier | What happens |
+|---|---|
+| DHL, Blue Dart | Opens the courier site with the number already filled in |
+| DTDC, India Post, The Professional Couriers | Copies the number and opens the courier's tracking page; the customer pastes it (these sites need a captcha or have no link for it) |
+
+---
+
+## 4. Rules that keep the system safe
+
+- Approve only after you see the money in your bank. The UTR/screenshot is the customer's claim, not proof.
+- Never share `SUPABASE_SERVICE_ROLE_KEY` or `ADMIN_PASSWORD` in chats or screenshots. They live only in Vercel.
+- Open `/admin` only on your own phone/computer. Tap **Log out** on shared devices.
+- Never put secrets in the code or in variables that start with `VITE_`.
+
+---
+
+## 5. Changing things yourself (no coding tools needed)
+
+You can edit any file directly on GitHub:
+**open the file on GitHub → pencil icon (Edit) → change only the value → green "Commit changes" button → Commit directly to `main`.**
+Vercel rebuilds automatically in about a minute.
+
+**Golden rules for editing**
+1. Change **only the value** you need (a number, a word inside quotes). Do not paste a whole file from somewhere else. *(The site broke on 12 Dec 2026 because a whole file was replaced with half of it.)*
+2. Keep the quotes `" "`, commas `,` and brackets exactly as they are.
+3. After committing, open Vercel → `eat-one4` → **Deployments**. Wait for **Ready**.
+   - If it says **Error**, the live site is NOT affected (Vercel keeps the last working version). Open the file again on GitHub and fix your edit (usually a missing quote or comma).
+4. If something looks wrong on the live site after a change: Vercel → Deployments → pick the previous **Ready** production deployment → **⋯** → **Instant Rollback** (or **Promote**). Then fix the file on GitHub.
+
+### 5.1 Business details: `src/shared/business.js`
+| What | Line looks like |
+|---|---|
+| WhatsApp number (digits only, with 91) | `export const WHATSAPP_NUMBER = "918618401072";` |
+| WhatsApp number as shown | `export const WHATSAPP_DISPLAY = "+91 86184 01072";` |
+| **UPI ID for payments** | `export const UPI_ID = "manishashetty279@oksbi";` |
+| Name shown in UPI app | `export const UPI_PAYEE_NAME = "Manisha Shetty";` |
+| FSSAI number (website + invoice) | `export const FSSAI_NUMBER = "21226008002884";` |
+| Name under signature on invoice | `export const FOUNDER_NAME = "Manisha D Shetty";` |
+
+### 5.2 Prices and products: `src/shared/catalog.js`
+Find the product by its `name:` and change the `price:` number of a size, e.g.
+`{ quantity: "500 gm", price: 899 },` → `{ quantity: "500 gm", price: 949 },`
+The website, the order total, the database and the invoice all use this one list.
+
+To change a product's description, edit its `blurb: "..."`.
+To change a product photo, upload a square picture to `public/products/` and set `image: "/products/your-file.jpg"`.
+
+### 5.3 Shipping charges: `src/shared/catalog.js`, near the top (`deliveryCharges`)
+```
+bangalore: { "1kg": 100, "1.5kg": 140, "2kg": 180 },
+```
+Change the numbers. Weight bands: up to 950 g → "1kg", 951–1450 g → "1.5kg", 1451–2000 g → "2kg". Above 2 kg the checkout asks the customer to contact you. (Raised by ₹20 on 12 Dec 2026.)
+
+### 5.4 FAQ text: `src/App.jsx`, the list starting `const faqs = [`
+Each line is `{ q: "Question?", a: "Answer." },`. Edit the text inside the quotes.
+
+### 5.5 Instagram reels: `src/App.jsx`, the list starting `const REELS = [`
+Change a reel's `url:` (link to the reel) and `title:`. Cover pictures go in `public/reels/` (`reel-1.jpg` etc.).
+
+### 5.6 Couriers: `src/shared/couriers.js`
+Courier names and their tracking website links. Only change if a courier changes its website.
+
+### 5.7 Uploading pictures
+GitHub → go to the folder (e.g. `public/products`) → **Add file → Upload files** → drag the picture → **Commit changes**. Use the exact file name the code expects (lowercase, no spaces).
+
+---
+
+## 6. Keeping the database awake (automatic)
+
+Supabase's free plan pauses a project after about a week without activity. To prevent this, Vercel runs **`/api/keepalive` every day at 09:00 India time** (03:30 UTC, set in `vercel.json` → `crons`). It only reads one row; it changes nothing.
+
+- Check it works: open `https://eat-one4.vercel.app/api/keepalive` in a browser → it should show `{"ok":true,...}`. (If you set `CRON_SECRET`, the browser will show `{"ok":false}`; that is correct. Check Vercel → `eat-one4` → Settings → **Cron Jobs** instead, which lists the job and its last runs.)
+- Supabase emails the owner before pausing. If it ever pauses anyway: Supabase dashboard → the project → **Restore project**. No data is lost; orders work again after a few minutes.
+
+---
+
+## 7. Monthly 10-minute check
+
+1. **Back up your orders.** Supabase → **Table Editor** → `orders` → **Export → CSV**. Save it in Google Drive. (The free plan has no automatic backups.)
+2. Supabase → Settings → **Usage**: database size (limit 500 MB; each order is about 1–2 KB, so it lasts for hundreds of thousands of orders).
+3. Vercel → `eat-one4` → Settings → **Cron Jobs**: the keep-alive ran recently.
+4. Open the shop, `/track` and `/admin` once to see they load.
+5. Look at admin → **Check payment screenshots** for old unpaid orders and ignore/clean them as you like.
+
+---
+
+## 8. Common problems and fixes
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Customer: "Could not place order" | Supabase paused, or env variables missing | Supabase → Restore project. Vercel → Environment Variables → check `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` exist → Deployments → ⋯ → **Redeploy** |
+| Admin: "ADMIN_PASSWORD is not set" | Variable missing | Add it in Vercel (section 2, step 2) → Redeploy |
+| Admin: "Wrong admin password" | Typo, or you changed it | Check/replace it in Vercel → **Redeploy** (env changes only apply after a redeploy) |
+| "UTR was already used for another order" | Same screenshot sent for two orders, or typo | Check the screenshot and your bank; don't approve a reused payment |
+| Shipping shows "To be confirmed" / order blocked | Box heavier than 2 kg | Customer splits the order or contacts you on WhatsApp |
+| Vercel deployment says **Error** after an edit | Broken quote/comma in your edit | Open the file on GitHub, compare with the previous version (History), fix. Live site keeps working meanwhile |
+| A photo doesn't show | Wrong file name or folder | File names are case-sensitive: `wedding-glow.jpg` ≠ `Wedding-Glow.JPG` |
+| Courier link stopped working | Courier changed its website | Update its `url` in `src/shared/couriers.js` |
+| You think the service-role key leaked | | Supabase → Project Settings → **API** → create/rotate the secret key → paste the new one into Vercel `SUPABASE_SERVICE_ROLE_KEY` → Redeploy |
+
+To change the admin password: Vercel → `ADMIN_PASSWORD` → Edit → new value → Save → Deployments → **Redeploy**.
+
+---
+
+## 9. Where things are in the code
+
+| File | What |
+|---|---|
+| `src/shared/business.js` | WhatsApp, UPI, FSSAI, founder name: **edit here** |
+| `src/shared/catalog.js` | Products, prices, shipping rules (used by website AND server) |
+| `src/shared/couriers.js` | Courier list and tracking links |
+| `src/App.jsx` | The shop page, payment screen, FAQ, reels |
+| `src/TrackOrder.jsx` | `/track` page |
+| `src/AdminInvoice.jsx` | `/admin` page |
+| `src/generateInvoicePDF.js` | The invoice PDF layout |
+| `api/orders.js` | Save order (prices checked on server); admin order lists |
+| `api/payment.js` | Customer submits UTR (optional path) |
+| `api/invoice.js` | Admin approves payment → invoice number |
+| `api/ship.js` | Admin saves courier + tracking |
+| `api/track.js` | Customer tracking lookup (Order ID + phone) |
+| `api/keepalive.js` | Daily keep-alive for Supabase |
+| `api/_lib.js` | Shared server helpers (database calls, admin password check) |
+| `supabase-schema.sql` | Full database setup for a brand-new Supabase project |
+| `supabase-migration-utr.sql` | Upgrade for the existing database (section 2, step 1) |
+| `vercel.json` | Page routing, admin no-index, daily keep-alive schedule |
+| `public/` | Logo, fonts, signature, product photos, reel covers |
+
+Older `*.txt` notes in this folder (NODEJS-SETUP, RUN-INSTRUCTIONS, WORKFLOW, etc.) describe earlier versions that used `server.js`/`data.json`. **This guide replaces them.**
+
+---
+
+## 10. Open items to decide
+
+- Which site is the main one: this (`eat-one4`) or **eatone.store**? (See section 1.)
+- Confirm the **UPI ID** in `src/shared/business.js`.
+- Photos for Granola and Biotin Powder; covers for the Instagram reels.
+- FAQ says the ladoos suit pregnant/breastfeeding women, and some product names suggest health benefits (Thyroid Wellness, Weight-Management, Biotin). Check this wording with whoever handles your FSSAI licence.
+- Choco Hazelnut 750 g is ₹1,429 here and ₹1,424 on eatone.store; pick one.

@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import { generateInvoicePDF } from "./generateInvoicePDF.js";
 import { getOrder, listOrders, confirmPayment, saveTracking } from "./orderApi.js";
 import { COURIERS, findCourier, cleanTrackingId } from "./shared/couriers.js";
+import { FOUNDER_NAME } from "./shared/business.js";
 
-const FOUNDER_NAME = "Manisha D Shetty";
 const DARK = "#2A2016";
 const GREEN = "#3F6D3E";
 const CREAM = "#F8F3E9";
