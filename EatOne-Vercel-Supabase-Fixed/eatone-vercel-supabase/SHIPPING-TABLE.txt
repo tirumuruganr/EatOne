@@ -1,14 +1,16 @@
-Previous shipping table restored:
+Shipping table (raised by Rs.20 on every slab, December 2026).
+Source of truth: src/shared/catalog.js (used by both the website and the order API).
 
-Bangalore City: 1kg ₹80, 1.5kg ₹120, 2kg ₹160
-Karnataka: 1kg ₹120, 1.5kg ₹160, 2kg ₹200
-South India (TN/AP/KL/TS/GA): 1kg ₹140, 1.5kg ₹180, 2kg ₹220
-North India Metro: 1kg ₹260, 1.5kg ₹350
-North India General: 1kg ₹330, 1.5kg ₹430
+Bangalore City: 1kg ₹100, 1.5kg ₹140, 2kg ₹180
+Karnataka: 1kg ₹140, 1.5kg ₹180, 2kg ₹220
+South India (TN/AP/KL/TS/GA): 1kg ₹160, 1.5kg ₹200, 2kg ₹240
+North India Metro: 1kg ₹280, 1.5kg ₹370
+North India General: 1kg ₹350, 1.5kg ₹450
 
-Slabs:
-500–950g => 1kg
-1000–1450g => 1.5kg
-1500–1950g => 2kg
+Slabs (by total product weight):
+up to 950g => 1kg
+951–1450g => 1.5kg
+1451–2000g => 2kg
+Above 2 kg: not configured (checkout asks the customer to contact you).
 
 635601 maps to Tamil Nadu / South India.

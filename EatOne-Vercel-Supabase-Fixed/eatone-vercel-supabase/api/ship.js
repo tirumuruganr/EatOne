@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   if (!supabaseConfigured()) {
     return res.status(500).json({ error: "Supabase environment variables are not configured." });
   }
-  if (!requireAdmin(req, res)) return;
+  if (!(await requireAdmin(req, res))) return;
 
   try {
     const orderId = String(req.body?.orderId || "").trim();

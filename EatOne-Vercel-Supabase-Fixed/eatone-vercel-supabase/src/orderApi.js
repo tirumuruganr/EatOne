@@ -52,11 +52,11 @@ export async function listOrders(status, adminKey) {
   return (await readJson(res)).orders || [];
 }
 
-export async function confirmPayment(orderId, adminKey) {
+export async function confirmPayment(orderId, adminKey, utr = "") {
   const res = await fetch(`${API_BASE}/invoice`, {
     method: "POST",
     headers: adminHeaders(adminKey, { "Content-Type": "application/json" }),
-    body: JSON.stringify({ orderId }),
+    body: JSON.stringify({ orderId, utr }),
   });
   return readJson(res);
 }

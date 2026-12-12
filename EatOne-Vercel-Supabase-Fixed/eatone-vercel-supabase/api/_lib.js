@@ -32,7 +32,8 @@ export async function db(path, options = {}) {
 
 // Admin check: the /admin page sends the password in the "x-admin-key" header.
 // Returns true if allowed; otherwise sends the error response and returns false.
-export function requireAdmin(req, res) {
+// A wrong password waits 1.5 seconds before answering, to slow down guessing.
+export async function requireAdmin(req, res) {
   const expected = process.env.ADMIN_PASSWORD;
   if (!expected) {
     res.status(500).json({ error: "ADMIN_PASSWORD is not set in Vercel environment variables." });
@@ -43,6 +44,7 @@ export function requireAdmin(req, res) {
   const a = createHash("sha256").update(given).digest();
   const b = createHash("sha256").update(expected).digest();
   if (!given || !timingSafeEqual(a, b)) {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
     res.status(401).json({ error: "Wrong admin password." });
     return false;
   }

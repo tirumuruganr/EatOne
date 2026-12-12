@@ -24,6 +24,14 @@ const FSSAI_NUMBER = "21226008002884";
 const UPI_ID = "manishashetty279@oksbi";
 const UPI_PAYEE_NAME = "Manisha Shetty";
 
+/* Instagram reels shown in "From our kitchen, to your feed".
+   cover: put your own reel cover at public/reels/reel-N.jpg; until then the product photo (fallback) is shown. */
+const REELS = [
+  { url: "https://www.instagram.com/p/DeOJz-fTNOF/", title: "Wedding-season glow ladoos", cover: "/reels/reel-1.jpg", fallback: "/products/wedding-glow.jpg" },
+  { url: "https://www.instagram.com/eat.one1/reel/DbfBniDSiKz/", title: "No sugar, all love: a box for your cutiepie", cover: "/reels/reel-2.jpg", fallback: "/products/hair-care-aliv-seed.jpg" },
+  { url: "https://www.instagram.com/eat.one1/reel/DY8t5rsTG-V/", title: "A little comfort for her tough days", cover: "/reels/reel-3.jpg", fallback: "/products/chocolate-hazelnut-sugar-free.jpg" },
+];
+
 function upiLink(order) {
   const params = new URLSearchParams({
     pa: UPI_ID,
@@ -78,10 +86,10 @@ const faqs = [
   { q: "What sizes or quantities are available?", a: "Every product comes in 500 gm, 750 gm and 1 kg. Our Multi-Nutrition, Extra Dry Fruit, Gond-Poppy and Choco Hazelnut ladoos are also available in larger packs up to 5 kg." },
   { q: "Do you deliver everywhere in India?", a: "Yes." },
   { q: "How long does delivery take?", a: "Delivery typically takes 1–4 days." },
-  { q: "How can I track my order?", a: "A tracking link will be provided once your order is dispatched." },
+  { q: "How can I track my order?", a: "Once your box ships, we send the courier name and tracking number on WhatsApp. You can also open \"Track order\" on this website any time with your Order ID and phone number." },
   { q: "What should I do if my order arrives damaged?", a: "Please contact us through our Instagram handle @eat.one1." },
   { q: "Can I cancel or modify my order?", a: "No." },
-  { q: "What payment methods do you accept?", a: "Online payments only. Cash on Delivery (COD) is not available." },
+  { q: "What payment methods do you accept?", a: "UPI (GPay, PhonePe, Paytm or any UPI app). After placing your order, pay the amount shown and send us the payment screenshot on WhatsApp. Cash on Delivery (COD) is not available." },
 ];
 
 /* Warm cream + terracotta theme, matched to the reference site */
@@ -160,7 +168,8 @@ export default function EatOneSite() {
   const [utr, setUtr] = useState("");
   const [utrSending, setUtrSending] = useState(false);
   const [utrError, setUtrError] = useState("");
-  const [qrDataUrl, setQrDataUrl] = useState(""); // bumps on every "Add to your box" to replay the hop/pop
+  const [qrDataUrl, setQrDataUrl] = useState("");
+  const [showUtr, setShowUtr] = useState(false); // bumps on every "Add to your box" to replay the hop/pop
   const [openFaq, setOpenFaq] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -293,6 +302,26 @@ export default function EatOneSite() {
       `Name: ${order.name}`,
     ].join("\n");
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+  };
+
+  // After paying: customer sends the payment screenshot to us on WhatsApp
+  const screenshotWhatsAppLink = (order) => {
+    const msg = [
+      "Hi EAT ONE! 🙌 I've paid for my ladoo box.",
+      "",
+      `Order ID: ${order.orderId}`,
+      `Amount paid: Rs.${order.total}`,
+      `Name: ${order.name}`,
+      "",
+      "Payment screenshot attached 👇",
+    ].join("\n");
+    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+  };
+
+  const markScreenshotSent = () => {
+    const updated = { ...placedOrder, status: "screenshot_sent" };
+    setPlacedOrder(updated);
+    saveOrder(updated);
   };
 
   const sendUtr = async () => {
@@ -457,23 +486,45 @@ export default function EatOneSite() {
           </a>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
+          {REELS.map((reel) => (
             <a
-              key={i}
-              href={BRAND_INSTAGRAM}
+              key={reel.url}
+              href={reel.url}
               target="_blank"
               rel="noreferrer"
+              aria-label={`Watch "${reel.title}" on Instagram`}
               className="relative aspect-[9/13] rounded-2xl overflow-hidden flex items-center justify-center group"
               style={{ background: `linear-gradient(160deg, ${SAGE_GREEN}dd, ${DARK})` }}
             >
-              <span className="absolute top-3 left-3 text-[10px] font-semibold text-white/90 bg-black/30 rounded-full px-2 py-0.5">REEL</span>
-              <div className="h-12 w-12 rounded-full bg-white/90 flex items-center justify-center">
+              <img
+                src={reel.cover}
+                alt=""
+                loading="lazy"
+                className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                onError={(e) => {
+                  if (e.currentTarget.dataset.fallback !== "1") { e.currentTarget.dataset.fallback = "1"; e.currentTarget.src = reel.fallback; }
+                  else e.currentTarget.style.display = "none";
+                }}
+              />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/20" />
+              <span className="absolute top-3 left-3 text-[10px] font-semibold text-white bg-black/40 rounded-full px-2 py-0.5">REEL</span>
+              <div className="relative h-12 w-12 rounded-full bg-white/90 flex items-center justify-center group-hover:scale-110 transition">
                 <Play size={18} fill={DARK} color={DARK} />
               </div>
-              <span className="absolute bottom-9 text-xs font-semibold text-white">Watch on Instagram</span>
-              <span className="absolute bottom-3 left-3 text-xs text-white/80">@eat.one1</span>
+              <span className="absolute bottom-3 left-3 right-3 text-xs font-semibold text-white leading-snug">{reel.title}</span>
             </a>
           ))}
+          <a
+            href={BRAND_INSTAGRAM}
+            target="_blank"
+            rel="noreferrer"
+            className="relative aspect-[9/13] rounded-2xl overflow-hidden flex flex-col items-center justify-center text-center p-4 text-white"
+            style={{ background: `linear-gradient(160deg, ${BURNT_ORANGE}, ${DARK})` }}
+          >
+            <span className="eo-display text-xl font-semibold">More ladoo love</span>
+            <span className="text-xs mt-2 text-white/85">Follow @eat.one1 for recipes, unboxings and new flavours</span>
+            <span className="mt-4 rounded-full bg-white px-4 py-1.5 text-xs font-semibold" style={{ color: DARK }}>Follow on Instagram</span>
+          </a>
         </div>
       </section>
       <section id="products" className="max-w-6xl mx-auto px-5 py-16 md:py-20 scroll-mt-24">
@@ -756,7 +807,7 @@ export default function EatOneSite() {
           <div className="relative w-full md:max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl md:rounded-3xl p-6" style={{ background: CARD, color: DARK }}>
             <button type="button" onClick={() => setPayOpen(false)} className="absolute top-4 right-4" aria-label="Close"><X size={20} /></button>
 
-            <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Order placed</div>
+            <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Order placed · your ladoos are getting ready to roll</div>
             <div className="mt-1 flex items-center gap-2">
               <span className="eo-mono text-xl font-bold">{placedOrder.orderId}</span>
               <button type="button" onClick={() => copyText(placedOrder.orderId, "Order ID")} aria-label="Copy Order ID"><Copy size={15} /></button>
@@ -797,39 +848,63 @@ export default function EatOneSite() {
                   <button type="button" onClick={() => copyText(UPI_ID, "UPI ID")} aria-label="Copy UPI ID"><Copy size={13} /></button>
                 </div>
 
-                <h3 className="mt-5 font-semibold">2. Enter your UTR / UPI reference number</h3>
+                <h3 className="mt-5 font-semibold">2. Send us the payment screenshot</h3>
                 <p className="text-xs mt-1" style={{ color: MUTED }}>
-                  After paying, open the payment in your UPI app. The 12-digit number is called "UTR", "UPI Ref No" or "Transaction ID".
+                  Take a screenshot of the "Payment successful" screen and send it on WhatsApp. Your Order ID is already in the message.
                 </p>
-                <input
-                  className="eo-input eo-mono mt-2"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="12-digit UTR"
-                  value={utr}
-                  onChange={(e) => { setUtr(e.target.value.replace(/\D/g, "").slice(0, 12)); setUtrError(""); }}
-                  aria-label="UTR or UPI reference number"
-                />
-                {utrError && <p className="text-xs mt-1.5" style={{ color: "#B3261E" }}>{utrError}</p>}
-                <button
-                  type="button"
-                  onClick={sendUtr}
-                  disabled={utrSending || utr.length !== 12}
-                  className="mt-3 w-full rounded-full px-6 py-3 text-sm font-semibold text-white disabled:opacity-40"
-                  style={{ background: DARK }}
+                <a
+                  href={screenshotWhatsAppLink(placedOrder)}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={markScreenshotSent}
+                  className="mt-3 w-full flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white"
+                  style={{ background: "#1FA855" }}
                 >
-                  {utrSending ? "Sending…" : "I've paid. Confirm payment"}
+                  <MessageCircle size={16} /> Send screenshot on WhatsApp
+                </a>
+
+                <button type="button" onClick={() => setShowUtr((v) => !v)} className="mt-3 w-full text-xs underline" style={{ color: MUTED }}>
+                  {showUtr ? "Hide" : "Prefer to type the 12-digit UTR instead?"}
                 </button>
+                {showUtr && (
+                  <div className="mt-2">
+                    <input
+                      className="eo-input eo-mono"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      placeholder="12-digit UTR / UPI Ref No"
+                      value={utr}
+                      onChange={(e) => { setUtr(e.target.value.replace(/\D/g, "").slice(0, 12)); setUtrError(""); }}
+                      aria-label="UTR or UPI reference number"
+                    />
+                    {utrError && <p className="text-xs mt-1.5" style={{ color: "#B3261E" }}>{utrError}</p>}
+                    <button
+                      type="button"
+                      onClick={sendUtr}
+                      disabled={utrSending || utr.length !== 12}
+                      className="mt-2 w-full rounded-full px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-40"
+                      style={{ background: DARK }}
+                    >
+                      {utrSending ? "Sending…" : "Confirm with UTR"}
+                    </button>
+                  </div>
+                )}
               </>
             ) : (
               <div className="mt-5 text-center">
                 <div className="mx-auto h-12 w-12 rounded-full flex items-center justify-center" style={{ background: BADGE_GREEN_BG }}>
                   <Check size={24} color={SAGE_GREEN} />
                 </div>
-                <h3 className="mt-3 font-semibold">Thank you! We've received your payment details.</h3>
+                <h3 className="mt-3 font-semibold">Yay! Your ladoo box is in the queue 🎉</h3>
                 <p className="text-sm mt-1" style={{ color: MUTED }}>
-                  UTR <span className="eo-mono">{placedOrder.utr}</span>. Once we confirm the payment, your invoice will be sent on WhatsApp to {placedOrder.phone}.
+                  {placedOrder.utr ? <>UTR <span className="eo-mono">{placedOrder.utr}</span> received. </> : "Thanks for the screenshot! "}
+                  We'll confirm your payment and send your invoice on WhatsApp to {placedOrder.phone}. Then we hand-roll, pack and ship.
                 </p>
+                {placedOrder.status === "screenshot_sent" && (
+                  <a href={screenshotWhatsAppLink(placedOrder)} target="_blank" rel="noreferrer" className="inline-block mt-2 text-xs underline" style={{ color: MUTED }}>
+                    WhatsApp didn't open? Send the screenshot again
+                  </a>
+                )}
               </div>
             )}
 
@@ -840,7 +915,7 @@ export default function EatOneSite() {
               className="mt-4 w-full flex items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold border"
               style={{ borderColor: "#2A201633", color: DARK }}
             >
-              <MessageCircle size={15} /> Send order details on WhatsApp
+              <MessageCircle size={15} /> Questions? Chat with us on WhatsApp
             </a>
             {placedOrder.status !== "pending" && (
               <button type="button" onClick={() => { setPayOpen(false); setPlacedOrder(null); saveOrder(null); }} className="mt-2 w-full text-xs underline" style={{ color: MUTED }}>

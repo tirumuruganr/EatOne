@@ -12,11 +12,12 @@
    DELIVERY CHARGES
 ------------------------------------------------------------------- */
 export const deliveryCharges = {
-  bangalore: { "1kg": 80, "1.5kg": 120, "2kg": 160 },
-  karnataka: { "1kg": 120, "1.5kg": 160, "2kg": 200 },
-  southIndia: { "1kg": 140, "1.5kg": 180, "2kg": 220 },
-  northIndiaMetro: { "1kg": 260, "1.5kg": 350, "2kg": null },
-  northIndiaGeneral: { "1kg": 330, "1.5kg": 430, "2kg": null },
+  // Raised by Rs.20 on every slab (December 2026)
+  bangalore: { "1kg": 100, "1.5kg": 140, "2kg": 180 },
+  karnataka: { "1kg": 140, "1.5kg": 180, "2kg": 220 },
+  southIndia: { "1kg": 160, "1.5kg": 200, "2kg": 240 },
+  northIndiaMetro: { "1kg": 280, "1.5kg": 370, "2kg": null },
+  northIndiaGeneral: { "1kg": 350, "1.5kg": 450, "2kg": null },
 };
 
 export const REGIONS = [

@@ -50,17 +50,18 @@ async function downloadInvoicePdf(order) {
 function whatsappInvoiceLink(order) {
   const phone = String(order.customer?.phone || "").replace(/\D/g, "");
   const fullPhone = phone.length === 10 ? `91${phone}` : phone;
-  const lines = (order.items || []).map((i) => `• ${i.description} — ${i.quantity} — Rs.${i.amount}`);
+  const lines = (order.items || []).map((i) => `• ${i.description} — ${i.quantity} — ${rupees(i.amount)}`);
   const msg = [
     `Hi ${order.customer?.name || ""},`,
     "",
-    "Your payment has been confirmed. Thank you!",
+    "Payment received, thank you! 🧡",
+    "Your ladoos are now being hand-rolled and packed with love.",
     "",
     `Order ID: ${order.orderId}`,
     `Invoice No: ${order.invoiceId}`,
     ...lines,
-    `Shipping: Rs.${order.shippingAmount}`,
-    `Total paid: Rs.${order.total}`,
+    `Shipping: ${rupees(order.shippingAmount)}`,
+    `Total paid: ${rupees(order.total)}`,
     "",
     "Your invoice PDF is attached.",
     "",
@@ -77,7 +78,7 @@ function whatsappTrackingLink(order) {
   const msg = [
     `Hi ${order.customer?.name || ""},`,
     "",
-    "Your EAT ONE order is on its way!",
+    "Your ladoo box is on its way! 🚚 Good things are rolling your way.",
     "",
     `Order ID: ${order.orderId}`,
     `Courier: ${courier?.name || order.courier}`,
@@ -89,6 +90,53 @@ function whatsappTrackingLink(order) {
     "Thank you for ordering from EAT ONE.",
   ].join("\n");
   return `https://wa.me/${fullPhone}?text=${encodeURIComponent(msg)}`;
+}
+
+function OrderRow({ order, showUtr, busy, onApprove, onDetails }) {
+  const [utr, setUtr] = useState("");
+  return (
+    <div className="border rounded-xl p-4">
+      <div className="flex flex-wrap justify-between gap-2">
+        <div>
+          <div className="font-mono font-bold">{order.orderId}</div>
+          <div className="text-sm">{order.customer?.name} · {order.customer?.phone}</div>
+          <div className="text-xs opacity-70 mt-0.5">
+            {(order.items || []).map((i) => `${i.description} (${i.quantity})`).join(", ")}
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="font-bold">{rupees(order.total)}</div>
+          <div className="text-xs opacity-70">{showUtr ? `UTR sent ${when(order.utrSubmittedAt)}` : `Ordered ${when(order.createdAt)}`}</div>
+        </div>
+      </div>
+      {showUtr ? (
+        <div className="mt-2 text-sm">UTR: <span className="font-mono font-semibold">{order.utr}</span></div>
+      ) : (
+        <input
+          className="mt-3 w-full border rounded-lg p-2 font-mono text-sm"
+          inputMode="numeric"
+          placeholder="UTR from the screenshot (optional, 12 digits)"
+          value={utr}
+          onChange={(e) => setUtr(e.target.value.replace(/\D/g, "").slice(0, 12))}
+          aria-label={`UTR for ${order.orderId}`}
+        />
+      )}
+      <div className="flex flex-wrap gap-2 mt-3">
+        <button
+          type="button"
+          onClick={() => onApprove(order, utr)}
+          disabled={!!busy || (utr.length > 0 && utr.length !== 12)}
+          className="rounded-full px-4 py-2 text-sm text-white font-semibold disabled:opacity-50"
+          style={{ background: GREEN }}
+        >
+          {busy === `approve-${order.orderId}` ? "Approving…" : "Approve payment & make invoice"}
+        </button>
+        <button type="button" onClick={() => onDetails(order)} className="rounded-full px-4 py-2 text-sm border">
+          Details
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export default function AdminInvoice() {
@@ -197,16 +245,17 @@ export default function AdminInvoice() {
   };
 
   // One click: mark paid -> invoice number -> PDF downloaded -> WhatsApp ready.
-  const approve = async (order) => {
-    const utrText = order.utr ? `UTR ${order.utr}` : "NO UTR submitted by the customer";
+  const approve = async (order, typedUtr = "") => {
+    const utrNumber = order.utr || typedUtr;
+    const utrText = utrNumber ? `UTR ${utrNumber}` : "Payment screenshot on WhatsApp (no UTR entered)";
     const ok = window.confirm(
-      `Approve payment for ${order.orderId}?\n\nCheck your bank/UPI app first:\n• Amount: ${rupees(order.total)}\n• ${utrText}\n\nThis creates the invoice number and cannot be undone.`
+      `Approve payment for ${order.orderId}?\n\nDon't trust the screenshot alone. Check that this money arrived in your bank/UPI app:\n• Amount: ${rupees(order.total)}\n• ${utrText}\n\nThis creates the invoice number and cannot be undone.`
     );
     if (!ok) return;
     try {
       setBusy(`approve-${order.orderId}`);
       setMessage("");
-      const paid = await confirmPayment(order.orderId, adminKey);
+      const paid = await confirmPayment(order.orderId, adminKey, order.utr ? "" : typedUtr);
       setSelected(paid);
       await downloadInvoicePdf(paid);
       setMessage(`Payment approved. Invoice ${paid.invoiceId} created and downloaded. Now send it to the customer on WhatsApp.`);
@@ -256,43 +305,6 @@ export default function AdminInvoice() {
   }
 
   /* ---------------- Dashboard ---------------- */
-  const OrderRow = ({ order, showUtr }) => (
-    <div className="border rounded-xl p-4">
-      <div className="flex flex-wrap justify-between gap-2">
-        <div>
-          <div className="font-mono font-bold">{order.orderId}</div>
-          <div className="text-sm">{order.customer?.name} · {order.customer?.phone}</div>
-          <div className="text-xs opacity-70 mt-0.5">
-            {(order.items || []).map((i) => `${i.description} (${i.quantity})`).join(", ")}
-          </div>
-        </div>
-        <div className="text-right">
-          <div className="font-bold">{rupees(order.total)}</div>
-          <div className="text-xs opacity-70">{showUtr ? `Paid? ${when(order.utrSubmittedAt)}` : `Ordered ${when(order.createdAt)}`}</div>
-        </div>
-      </div>
-      {showUtr && (
-        <div className="mt-2 text-sm">
-          UTR: <span className="font-mono font-semibold">{order.utr}</span>
-        </div>
-      )}
-      <div className="flex flex-wrap gap-2 mt-3">
-        <button
-          type="button"
-          onClick={() => approve(order)}
-          disabled={!!busy}
-          className="rounded-full px-4 py-2 text-sm text-white font-semibold disabled:opacity-50"
-          style={{ background: GREEN }}
-        >
-          {busy === `approve-${order.orderId}` ? "Approving…" : "Approve payment & make invoice"}
-        </button>
-        <button type="button" onClick={() => setSelected(order)} className="rounded-full px-4 py-2 text-sm border">
-          Details
-        </button>
-      </div>
-    </div>
-  );
-
   return (
     <div className="min-h-screen p-4 md:p-8" style={{ background: CREAM, color: DARK }}>
       <div className="max-w-3xl mx-auto space-y-5">
@@ -397,10 +409,10 @@ export default function AdminInvoice() {
 
         {/* Payments to check */}
         <section className="bg-white rounded-2xl p-5 shadow-sm">
-          <h2 className="font-bold">Payments to check ({toCheck.length})</h2>
-          <p className="text-xs opacity-70 mb-3">The customer says they paid. Find the UTR and amount in your bank/UPI app, then approve.</p>
+          <h2 className="font-bold">UTR entered by customer ({toCheck.length})</h2>
+          <p className="text-xs opacity-70 mb-3">The customer typed their UTR on the website. Find it and the amount in your bank/UPI app, then approve.</p>
           <div className="space-y-3">
-            {toCheck.length ? toCheck.map((o) => <OrderRow key={o.orderId} order={o} showUtr />) : <p className="text-sm opacity-70">Nothing to check right now.</p>}
+            {toCheck.length ? toCheck.map((o) => <OrderRow key={o.orderId} order={o} showUtr busy={busy} onApprove={approve} onDetails={setSelected} />) : <p className="text-sm opacity-70">Nothing to check right now.</p>}
           </div>
         </section>
 
@@ -441,10 +453,10 @@ export default function AdminInvoice() {
 
         {/* Saved but not paid */}
         <section className="bg-white rounded-2xl p-5 shadow-sm">
-          <h2 className="font-bold">Waiting for payment ({unpaid.length})</h2>
-          <p className="text-xs opacity-70 mb-3">Orders saved without a UTR yet. If a customer paid but sent the UTR on WhatsApp instead, you can approve here.</p>
+          <h2 className="font-bold">Check payment screenshots ({unpaid.length})</h2>
+          <p className="text-xs opacity-70 mb-3">New orders. When the customer's screenshot arrives on WhatsApp, find the same amount in your bank/UPI app, then approve. Typing the UTR from the screenshot is optional but stops it being reused.</p>
           <div className="space-y-3">
-            {unpaid.length ? unpaid.map((o) => <OrderRow key={o.orderId} order={o} />) : <p className="text-sm opacity-70">No unpaid orders.</p>}
+            {unpaid.length ? unpaid.map((o) => <OrderRow key={o.orderId} order={o} busy={busy} onApprove={approve} onDetails={setSelected} />) : <p className="text-sm opacity-70">No unpaid orders.</p>}
           </div>
         </section>
       </div>
