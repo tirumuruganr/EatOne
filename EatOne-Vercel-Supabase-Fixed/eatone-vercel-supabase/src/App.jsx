@@ -523,7 +523,7 @@ export default function EatOneSite() {
       {/* NAV */}
       <header className="fixed top-0 left-0 right-0 z-30 backdrop-blur border-b" style={{ background: "#F8F3E9EE", borderColor: "#2A201618" }}>
         <div className="text-center text-[11px] md:text-xs font-medium text-white px-4 py-1.5 truncate" style={{ background: SAGE_GREEN }}>
-          Little bites. Thoughtful ingredients. Made with love in Bangalore.
+          Hand-rolled in Bangalore · Packed fresh · Shipped across India
         </div>
         <div className="max-w-6xl mx-auto grid grid-cols-[1fr_auto_1fr] gap-3 items-center px-5 py-3.5">
           <div className="flex items-center gap-3">
@@ -578,15 +578,15 @@ export default function EatOneSite() {
         <div className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wide uppercase mb-7" style={{ background: BADGE_GREEN_BG, color: SAGE_GREEN }}>
           <Sparkles size={13} /> Healthy delight, everyday
         </div>
-        <h1 className="eo-display text-[2.6rem] leading-[1.08] md:text-6xl font-semibold max-w-3xl mx-auto">
-          One ladoo. <em className="eo-display-italic" style={{ color: SAGE_GREEN, fontStyle: "italic" }}>A daily ritual</em> of goodness.
+        <h1 className="eo-display text-[2.6rem] leading-[1.08] md:text-6xl font-semibold max-w-4xl mx-auto">
+          Nuts, seeds &amp; ghee, <em className="eo-display-italic" style={{ color: SAGE_GREEN, fontStyle: "italic" }}>rolled into joy.</em>
         </h1>
         <p className="mt-5 max-w-xl mx-auto text-base md:text-lg" style={{ color: MUTED }}>
-          Made in small batches with nuts, seeds and natural ingredients — ladoos, granola and more, one honest habit.
+          Small-batch ladoos, granola and more, made with ingredients you can read and a taste you'll keep coming back for.
         </p>
         <div className="mt-9"><HeroArt /></div>
         <button type="button" onClick={() => scrollToId("products")} className="mt-10 inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold text-white shadow-md" style={{ background: "#CB6A35" }}>
-          Build your box
+          Fill my ladoo box
         </button>
       </section>
 
@@ -618,7 +618,7 @@ export default function EatOneSite() {
         <div className="eo-marquee flex w-max gap-8 whitespace-nowrap text-xs md:text-sm font-semibold tracking-widest uppercase" style={{ color: "#F8F3E9" }}>
           {[0, 1].map((copy) => (
             <div key={copy} className="flex gap-8">
-              {["Little bites, big joy", "Thoughtfully made", "Snack happy, every day", "Made with love in Bangalore"].map((t) => (
+              {["Handmade in small batches", "Nuts & seeds in every bite", "One ladoo, one happy moment", "From our kitchen to your door"].map((t) => (
                 <span key={t} className="flex items-center gap-8">{t} <span style={{ color: STAR_GOLD }}>✳</span></span>
               ))}
             </div>
@@ -629,7 +629,7 @@ export default function EatOneSite() {
       <section id="products" className="max-w-6xl mx-auto px-5 py-16 md:py-20 scroll-mt-24">
         <div className="text-center mb-8">
           <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Mix & match</div>
-          <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Pick your favourite, then a size.</h2>
+          <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Pick a ladoo. Pick a size. Done.</h2>
           <p className="text-sm mt-2" style={{ color: MUTED }}>Every pack lists its ingredients and allergens. Tap "Ingredients &amp; allergens" on any product.</p>
         </div>
 
@@ -664,7 +664,7 @@ export default function EatOneSite() {
         <div className="flex items-end justify-between mb-8">
           <div>
             <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Watch</div>
-            <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">From our kitchen, to your feed.</h2>
+            <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Watch the ladoos get rolled.</h2>
           </div>
           <a href={BRAND_INSTAGRAM} target="_blank" rel="noreferrer" className="hidden sm:block text-sm font-medium shrink-0" style={{ color: MUTED }}>
             @eat.one1 →
@@ -804,10 +804,10 @@ export default function EatOneSite() {
 
       <section id="why" className="max-w-6xl mx-auto px-5 py-16 md:py-20 scroll-mt-24">
         <div className="text-center mb-10">
-          <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Small habit, big shift</div>
-          <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Small habit. <em className="eo-display-italic" style={{ fontStyle: "italic" }}>Big shift.</em></h2>
+          <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Why EAT ONE</div>
+          <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Small bite. <em className="eo-display-italic" style={{ fontStyle: "italic" }}>Big smile.</em></h2>
           <p className="mt-3 max-w-md mx-auto text-sm md:text-base" style={{ color: MUTED }}>
-            Every EAT ONE ladoo is a nutrient-dense, wholesome bite — made for real, everyday nourishment, not just a treat.
+            Real ingredients you can read on the pack, rolled by hand in small batches. A snack you'll actually look forward to.
           </p>
         </div>
         <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-5">
@@ -828,7 +828,7 @@ export default function EatOneSite() {
         <div className="max-w-6xl mx-auto px-5 py-16 md:py-20">
           <div className="text-center mb-10">
             <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Loved daily</div>
-            <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Real people. Real habits.</h2>
+            <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Kind words from happy snackers.</h2>
           </div>
           <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-5">
             {testimonials.map((t, i) => (
@@ -848,7 +848,7 @@ export default function EatOneSite() {
       <section id="faq" className="max-w-3xl mx-auto px-5 py-16 md:py-20 scroll-mt-24">
         <div className="text-center mb-10">
           <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Questions</div>
-          <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Good things to know.</h2>
+          <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Got questions? We've got answers.</h2>
         </div>
         <div className="space-y-3">
           {faqs.map((f, i) => (
@@ -866,9 +866,9 @@ export default function EatOneSite() {
       {/* FOOTER CTA */}
       <section className="text-center px-5 py-16 md:py-20" style={{ background: CREAM, color: DARK }}>
         <h2 className="eo-display text-3xl md:text-4xl font-semibold">
-          Ready to start your <em className="eo-display-italic" style={{ color: SAGE_GREEN, fontStyle: "italic" }}>healthy habit?</em>
+          Ready for your <em className="eo-display-italic" style={{ color: SAGE_GREEN, fontStyle: "italic" }}>ladoo moment?</em>
         </h2>
-        <p className="mt-3" style={{ color: MUTED }}>One ladoo a day. That's all it takes.</p>
+        <p className="mt-3" style={{ color: MUTED }}>Pick your box today. We'll roll it, pack it and send it your way.</p>
         <button
           type="button"
           onClick={() => (cart.length ? setCartOpen(true) : scrollToId("products"))}
