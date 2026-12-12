@@ -723,10 +723,9 @@ export default function EatOneSite() {
           Nothing artificial. Nothing hidden. Just the things grandma would approve of.
         </p>
         <div className="relative mt-14 mx-auto flex items-center justify-center" style={{ width: "min(80vw, 420px)", height: "min(80vw, 420px)" }}>
-          <div className="relative h-72 w-72 md:h-96 md:w-96 rounded-full overflow-hidden shadow-lg">
-            <img src={BOWL_IMAGE} alt="Bowl of EAT ONE ladoos" className="h-full w-full object-cover" />
-            {/* Granola bowl slowly fades in and out over the ladoo bowl (stays hidden if "reduce motion" is on) */}
-            <img src="/products/granola.jpg" alt="Bowl of EAT ONE granola" loading="lazy" className="eo-crossfade absolute inset-0 h-full w-full object-cover" />
+          <div className="relative h-52 w-52 md:h-80 md:w-80 rounded-full overflow-hidden shadow-lg">
+            {/* Flat, top-down drawing of the ingredients (public/products/ingredients-bowl.jpg) */}
+            <img src="/products/ingredients-bowl.jpg" alt="Top view of a bowl of oats, nuts and seeds" className="h-full w-full object-cover" />
           </div>
           {ORBIT_INGREDIENTS.map((name, i) => {
             const duration = 28;
@@ -743,7 +742,7 @@ export default function EatOneSite() {
                   animationDelay: `${delay}s`,
                 }}
               >
-                <div style={{ transform: "translate(clamp(115px, 33vw, 190px), 0)" }}>
+                <div style={{ transform: "translate(clamp(118px, 31vw, 205px), 0)" }}>
                   <div
                     className="rounded-full px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap shadow-sm"
                     style={{
