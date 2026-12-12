@@ -239,6 +239,30 @@ const products = [
       { quantity: "1 kg", price: 1699, minLadoos: 66, maxLadoos: 70 },
     ],
   },
+  {
+    id: 8,
+    name: "Weight-Management Granola",
+    image: "/products/granola.jpg",
+    blurb: "Homemade granola with oats, seeds, nuts and honey — enjoy it with milk, curd, yogurt or a smoothie bowl.",
+    accent: "sage",
+    prices: [
+      { quantity: "500 gm", price: 699 },
+      { quantity: "750 gm", price: 1049 },
+      { quantity: "1 kg", price: 1349 },
+    ],
+  },
+  {
+    id: 9,
+    name: "Biotin Powder",
+    image: "/products/biotin-powder.jpg",
+    blurb: "A finely ground blend of premium nuts, seeds and dry fruits — no added sugar or jaggery, no preservatives.",
+    accent: "rust",
+    prices: [
+      { quantity: "500 gm", price: 899 },
+      { quantity: "750 gm", price: 1349 },
+      { quantity: "1 kg", price: 1749 },
+    ],
+  },
 ];
 
 const DEFAULT_VISIBLE_TIERS = 3; // show 500g/750g/1kg by default, rest behind "show more sizes"
@@ -273,7 +297,7 @@ const faqs = [
   { q: "How long do the ladoos stay fresh?", a: "60 days." },
   { q: "How should I store the ladoos?", a: "Store them in a cool, dry place in an airtight container." },
   { q: "Do they need to be refrigerated?", a: "Not necessary." },
-  { q: "What sizes or quantities are available?", a: "Every ladoo comes in 500 gm, 750 gm and 1 kg. Our Multi-Nutrition, Extra Dry Fruit, Gond-Poppy and Choco Hazelnut ladoos are also available in larger packs up to 5 kg." },
+  { q: "What sizes or quantities are available?", a: "Every product comes in 500 gm, 750 gm and 1 kg. Our Multi-Nutrition, Extra Dry Fruit, Gond-Poppy and Choco Hazelnut ladoos are also available in larger packs up to 5 kg." },
   { q: "Do you deliver everywhere in India?", a: "Yes." },
   { q: "How long does delivery take?", a: "Delivery typically takes 1–4 days." },
   { q: "How can I track my order?", a: "A tracking link will be provided once your order is dispatched." },
@@ -306,6 +330,7 @@ function Ladoo({ size = 44, seed = 0, src = LADOO_IMAGE, alt = "EAT ONE ladoo" }
       src={src}
       alt={alt}
       loading="lazy"
+      onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
       width={size}
       height={size}
       className="shrink-0 rounded-full object-cover"
@@ -580,7 +605,7 @@ export default function EatOneSite() {
           One ladoo. <em className="eo-display-italic" style={{ color: SAGE_GREEN, fontStyle: "italic" }}>A daily ritual</em> of goodness.
         </h1>
         <p className="mt-5 max-w-xl mx-auto text-base md:text-lg" style={{ color: MUTED }}>
-          Hand-rolled in small batches with nuts, seeds and natural ingredients — seven recipes, one honest habit.
+          Made in small batches with nuts, seeds and natural ingredients — ladoos, granola and more, one honest habit.
         </p>
         <div className="mt-9"><HeroArt /></div>
         <button type="button" onClick={() => scrollToId("products")} className="mt-10 inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold text-white shadow-md" style={{ background: "#CB6A35" }}>
@@ -645,7 +670,7 @@ export default function EatOneSite() {
       <section id="products" className="max-w-6xl mx-auto px-5 py-16 md:py-20 scroll-mt-24">
         <div className="text-center mb-10">
           <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Mix & match</div>
-          <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Pick your ladoo, then a size.</h2>
+          <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Pick your favourite, then a size.</h2>
         </div>
 
         <div className="flex flex-wrap justify-center gap-2 mb-8">
