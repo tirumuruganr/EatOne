@@ -115,11 +115,18 @@ export function inferRegionFromPincode(pincode) {
   return "northIndiaGeneral";
 }
 
+// category, ingredients, allergens and highlights are taken from eatone.store's product pages.
+export const CATEGORIES = ["Nutrition laddoos", "Granola", "Nuts & seeds"];
+
 export const products = [
   {
     id: 1,
     name: "Multi-Nutrition Ladoo",
-    blurb: "Our everyday recipe — almonds, cashews, pistachios, dates and seeds, hand-rolled fresh.", // placeholder copy, edit freely
+    blurb: "A wholesome blend of seeds, nuts, dates and pure ghee for everyday nutrition.",
+    category: "Nutrition laddoos",
+    ingredients: "Flax seeds, pumpkin seeds, watermelon seeds, sunflower seeds, almonds, cashews, dates, pure ghee.",
+    allergens: "Contains milk (ghee), almonds and cashews.",
+    highlights: ["No added sugar or jaggery", "No preservatives", "Handmade in small batches"],
     accent: "terracotta",
     prices: [
       { quantity: "500 gm", price: 699, minLadoos: 33, maxLadoos: 35 },
@@ -138,7 +145,11 @@ export const products = [
   {
     id: 2,
     name: "Multi-Nutrition Ladoo (Extra Dry Fruit)",
-    blurb: "The same daily blend, loaded with an extra handful of premium dry fruit.", // placeholder copy, edit freely
+    blurb: "A premium blend enriched with extra dry fruits for enhanced nutrition and taste.",
+    category: "Nutrition laddoos",
+    ingredients: "Flax seeds, sesame seeds, pumpkin seeds, watermelon seeds, sunflower seeds, almonds, cashews, dates, walnuts, pistachios, makhana (fox nuts), pure ghee.",
+    allergens: "Contains milk (ghee), almonds, cashews, walnuts, pistachios and sesame seeds.",
+    highlights: ["No added sugar or jaggery", "No preservatives", "Enriched with extra dry fruits & makhana"],
     accent: "sage",
     prices: [
       { quantity: "500 gm", price: 799, minLadoos: 33, maxLadoos: 35 },
@@ -157,7 +168,11 @@ export const products = [
   {
     id: 3,
     name: "Post-Partum Gond-Poppy Ladoo",
-    blurb: "A traditional recovery recipe with edible gum (gond), poppy seeds, ghee and warming spices, for new mothers.", // placeholder copy, edit freely
+    blurb: "A traditional, nutrient-rich recipe crafted for strength and nourishment.",
+    category: "Nutrition laddoos",
+    ingredients: "Gond (edible gum), cashews, almonds, walnuts, pistachios, makhana (fox nuts), dates, sesame seeds, flax seeds, pumpkin seeds, watermelon seeds, poppy seeds (khus khus), raisins, pure ghee.",
+    allergens: "Contains milk (ghee), cashews, almonds, walnuts, pistachios, sesame seeds and poppy seeds.",
+    highlights: ["No added sugar or jaggery", "No preservatives", "Traditional gond & poppy-seed recipe"],
     accent: "rust",
     prices: [
       { quantity: "500 gm", price: 899, minLadoos: 33, maxLadoos: 35 },
@@ -177,7 +192,11 @@ export const products = [
     id: 4,
     name: "Choco Hazelnut Sugar-Free Ladoo",
     image: "/products/chocolate-hazelnut-sugar-free.jpg",
-    blurb: "Our indulgent one — roasted hazelnuts and cocoa, for when you want dessert that still does you good.", // placeholder copy, edit freely
+    blurb: "Rich chocolate ladoos made with premium hazelnuts and unsweetened cocoa powder.",
+    category: "Nutrition laddoos",
+    ingredients: "Cashews, almonds, flax seeds, sunflower seeds, pumpkin seeds, watermelon seeds, walnuts, pistachios, sesame seeds, unsweetened cocoa powder, dates, hazelnuts.",
+    allergens: "Contains cashews, almonds, walnuts, pistachios, hazelnuts and sesame seeds.",
+    highlights: ["No added sugar or jaggery", "No preservatives", "Hazelnuts & unsweetened cocoa"],
     accent: "terracotta",
     prices: [
       { quantity: "500 gm", price: 949 },
@@ -198,6 +217,10 @@ export const products = [
     name: "Hair Care Aliv Seed Ladoo",
     image: "/products/hair-care-aliv-seed.jpg",
     blurb: "Aliv (garden cress), flax, pumpkin and sesame seeds with almonds, walnuts, dates and warming spices.",
+    category: "Nutrition laddoos",
+    ingredients: "Aliv seeds (garden cress seeds), flax seeds, sunflower seeds, watermelon seeds, pumpkin seeds, white sesame seeds, fenugreek seeds, dates, pure ghee, almonds, walnuts, edible gum (gond), cardamom powder, dry ginger powder.",
+    allergens: "Contains milk (ghee), almonds, walnuts and white sesame seeds.",
+    highlights: ["No added sugar or jaggery", "No preservatives", "Aliv seeds & warming spices"],
     accent: "sage",
     prices: [
       { quantity: "500 gm", price: 799, minLadoos: 33, maxLadoos: 35 },
@@ -210,6 +233,10 @@ export const products = [
     name: "Thyroid Wellness Ladoo",
     image: "/products/thyroid-wellness.jpg",
     blurb: "Brazil nuts with flax, pumpkin and sunflower seeds, almonds, walnuts, makhana and dates — handcrafted in small batches.",
+    category: "Nutrition laddoos",
+    ingredients: "Brazil nuts, flax seeds, pumpkin seeds, sunflower seeds, white sesame seeds, watermelon seeds, almonds, walnuts, makhana (fox nuts), aliv (garden cress) seeds, dates, cardamom powder, dry ginger powder.",
+    allergens: "Contains Brazil nuts, almonds, walnuts and white sesame seeds.",
+    highlights: ["No added sugar or jaggery", "No preservatives", "Handcrafted with Brazil nuts"],
     accent: "rust",
     prices: [
       { quantity: "500 gm", price: 899 },
@@ -222,6 +249,10 @@ export const products = [
     name: "Wedding Glow Ladoo",
     image: "/products/wedding-glow.jpg",
     blurb: "A nourishing blend of aliv, black sesame and flax seeds with almonds, walnuts, makhana and dates.",
+    category: "Nutrition laddoos",
+    ingredients: "Aliv seeds, flax seeds, black sesame seeds, pumpkin seeds, watermelon seeds, sunflower seeds, fenugreek seeds, makhana (fox nuts), almonds, walnuts, dates, cardamom powder, ginger powder.",
+    allergens: "Contains almonds, walnuts and black sesame seeds.",
+    highlights: ["No added sugar or jaggery", "No preservatives"],
     accent: "terracotta",
     prices: [
       { quantity: "500 gm", price: 899, minLadoos: 33, maxLadoos: 35 },
@@ -234,6 +265,10 @@ export const products = [
     name: "Weight-Management Granola",
     image: "/products/granola.jpg",
     blurb: "Homemade granola with oats, seeds, nuts and honey — enjoy it with milk, curd, yogurt or a smoothie bowl.",
+    category: "Granola",
+    ingredients: "Rolled oats, sunflower seeds, pumpkin seeds, watermelon seeds, flax seeds, almonds, walnuts, black raisins, honey, cinnamon powder.",
+    allergens: "Contains oats, almonds, walnuts and honey.",
+    highlights: ["No added refined sugar or preservatives", "Handmade in small batches", "Enjoy with milk, curd, yogurt or smoothie bowls"],
     accent: "sage",
     prices: [
       { quantity: "500 gm", price: 699 },
@@ -246,6 +281,10 @@ export const products = [
     name: "Biotin Powder",
     image: "/products/biotin-powder.jpg",
     blurb: "A finely ground blend of premium nuts, seeds and dry fruits — no added sugar or jaggery, no preservatives.",
+    category: "Nuts & seeds",
+    ingredients: "Pumpkin seeds, watermelon seeds, flax seeds, sunflower seeds, almonds, cashews, walnuts, pistachios, aliv (garden cress) seeds, sesame seeds, dry dates, makhana (fox nuts).",
+    allergens: "Contains almonds, cashews, walnuts, pistachios and sesame seeds.",
+    highlights: ["No added sugar or jaggery", "No preservatives", "Finely ground nut, seed & dry-fruit blend"],
     accent: "rust",
     prices: [
       { quantity: "500 gm", price: 899 },

@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from "react";
 import QRCode from "qrcode";
 import { createOrder, submitUtr } from "./orderApi.js";
 import {
-  products, getShippingWeight, isMetroPincode, calculateDeliveryCharge,
+  products, CATEGORIES, getShippingWeight, isMetroPincode, calculateDeliveryCharge,
   parseTierGrams, inferRegionFromPincode,
 } from "./shared/catalog.js";
 import {
@@ -24,9 +24,9 @@ const BOWL_IMAGE = "https://eatone.vercel.app/assets/ladoo-bowl-D35IW5oU.jpg";
 /* Instagram reels shown in "From our kitchen, to your feed".
    cover: put your own reel cover at public/reels/reel-N.jpg; until then the product photo (fallback) is shown. */
 const REELS = [
-  { url: "https://www.instagram.com/p/DeOJz-fTNOF/", title: "Wedding-season glow ladoos", cover: "/reels/reel-1.jpg", fallback: "/products/wedding-glow.jpg" },
-  { url: "https://www.instagram.com/eat.one1/reel/DbfBniDSiKz/", title: "No sugar, all love: a box for your cutiepie", cover: "/reels/reel-2.jpg", fallback: "/products/hair-care-aliv-seed.jpg" },
-  { url: "https://www.instagram.com/eat.one1/reel/DY8t5rsTG-V/", title: "A little comfort for her tough days", cover: "/reels/reel-3.jpg", fallback: "/products/chocolate-hazelnut-sugar-free.jpg" },
+  { url: "https://www.instagram.com/p/DeOJz-fTNOF/", views: "192K", title: "Wedding-season glow ladoos", cover: "/reels/reel-1.jpg", fallback: "/products/wedding-glow.jpg" },
+  { url: "https://www.instagram.com/eat.one1/reel/DbfBniDSiKz/", views: "164K", title: "No sugar, all love: a box for your cutiepie", cover: "/reels/reel-2.jpg", fallback: "/products/hair-care-aliv-seed.jpg" },
+  { url: "https://www.instagram.com/eat.one1/reel/DY8t5rsTG-V/", views: "160K", title: "A little comfort for her tough days", cover: "/reels/reel-3.jpg", fallback: "/products/chocolate-hazelnut-sugar-free.jpg" },
 ];
 
 // Which kind of device is the customer on? (Android shows a UPI app chooser; iPhone needs one button per app)
@@ -104,7 +104,7 @@ const faqs = [
   { q: "What’s inside a Multi-Nutrition Ladoo?", a: "All the healthy nuts, seeds and dates which are essential for the body." },
   { q: "Does it contain added sugar?", a: "No." },
   { q: "Does it contain any preservatives or artificial ingredients?", a: "No." },
-  { q: "Does it contain nuts or other allergens?", a: "It contains nuts including cashews, almonds, pistachios and walnuts." },
+  { q: "Does it contain nuts or other allergens?", a: "Yes. Our products contain nuts (such as almonds, cashews, walnuts, pistachios, hazelnuts or Brazil nuts), and some also contain milk (ghee), sesame, poppy seeds, oats or honey. Each product's full ingredient and allergen list is under \"Ingredients & allergens\" on its card. Please ask us about possible cross-contamination before ordering." },
   { q: "How many ladoos should I eat in a day?", a: "1–3 ladoos a day." },
   { q: "Is it suitable for kids?", a: "Yes." },
   { q: "Is it suitable for pregnant or breastfeeding women?", a: "Yes." },
@@ -154,6 +154,85 @@ function Ladoo({ size = 44, seed = 0, src = LADOO_IMAGE, alt = "EAT ONE ladoo" }
   );
 }
 
+/* One product card: photo, category, sizes, price, highlights, ingredients & allergens */
+function ProductCard({ product, onAdd, hopKey }) {
+  const [tierIdx, setTierIdx] = useState(0);
+  const [allSizes, setAllSizes] = useState(false);
+  const [details, setDetails] = useState(false);
+  const tier = product.prices[tierIdx];
+  const accent = ACCENTS[product.accent] || ACCENTS.terracotta;
+  const tiers = allSizes ? product.prices : product.prices.slice(0, DEFAULT_VISIBLE_TIERS);
+  return (
+    <article className="flex flex-col rounded-3xl overflow-hidden border shadow-sm bg-white" style={{ borderColor: "#2A201614" }}>
+      <div className="relative aspect-square overflow-hidden" style={{ background: BAND }}>
+        <span key={hopKey} className={`block h-full w-full ${hopKey ? "eo-hop" : ""}`}>
+          <img src={product.image || LADOO_IMAGE} alt={product.name} loading="lazy" className={product.image ? "h-full w-full object-cover" : "h-full w-full object-contain p-10"} />
+        </span>
+        <span className="absolute top-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase" style={{ color: SAGE_GREEN }}>
+          {product.category}
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col p-5">
+        <div className="text-[11px] eo-mono" style={{ color: MUTED }}>
+          {tier.quantity}{tier.minLadoos ? ` · ~${tier.minLadoos}–${tier.maxLadoos} pcs` : ""}
+        </div>
+        <h3 className="eo-display text-lg font-semibold leading-snug mt-1">{product.name}</h3>
+        <p className="text-sm mt-1.5" style={{ color: MUTED }}>{product.blurb}</p>
+        {product.highlights?.length > 0 && (
+          <ul className="mt-3 space-y-1">
+            {product.highlights.map((h) => (
+              <li key={h} className="flex items-start gap-1.5 text-xs"><Check size={13} className="mt-0.5 shrink-0" color={SAGE_GREEN} /> {h}</li>
+            ))}
+          </ul>
+        )}
+
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={`${product.name} sizes`}>
+          {tiers.map((t, i) => (
+            <button
+              key={t.quantity}
+              type="button"
+              onClick={() => setTierIdx(i)}
+              aria-pressed={tierIdx === i}
+              className="rounded-full px-3 py-1.5 text-xs font-semibold border eo-mono transition"
+              style={tierIdx === i ? { background: accent.bg, color: "white", borderColor: accent.bg } : { borderColor: "#2A201633" }}
+            >
+              {t.quantity}
+            </button>
+          ))}
+          {product.prices.length > DEFAULT_VISIBLE_TIERS && (
+            <button type="button" onClick={() => { setAllSizes((v) => !v); if (allSizes && tierIdx >= DEFAULT_VISIBLE_TIERS) setTierIdx(0); }} className="text-xs font-semibold px-1" style={{ color: BURNT_ORANGE }}>
+              {allSizes ? "Fewer sizes" : `More sizes (up to ${product.prices[product.prices.length - 1].quantity})`}
+            </button>
+          )}
+        </div>
+
+        <div className="mt-auto pt-4 flex items-center justify-between gap-3">
+          <span className="eo-display text-2xl font-semibold">₹{tier.price}</span>
+          <button
+            type="button"
+            onClick={() => onAdd(product, tier)}
+            className="inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-semibold text-white"
+            style={{ background: accent.bg }}
+          >
+            <Plus size={15} /> Add to box
+          </button>
+        </div>
+
+        <button type="button" onClick={() => setDetails((v) => !v)} aria-expanded={details} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold self-start" style={{ color: DARK }}>
+          Ingredients &amp; allergens {details ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+        {details && (
+          <div className="mt-2 rounded-2xl p-3 text-xs space-y-2" style={{ background: CREAM }}>
+            <p><span className="font-semibold">Ingredients: </span>{product.ingredients}</p>
+            <p><span className="font-semibold">Allergens: </span>{product.allergens}</p>
+            <p style={{ color: MUTED }}>Please ask us on WhatsApp about possible cross-contamination before ordering.</p>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
 function HeroArt() {
   const sizes = [30, 44, 60, 44, 30];
   return (
@@ -185,9 +264,8 @@ const approximateLadooCount = (quantity) => {
 
 export default function EatOneSite() {
 
-  const [activeProductId, setActiveProductId] = useState(products[0].id);
-  const [selectedTier, setSelectedTier] = useState({});
-  const [expandedSizes, setExpandedSizes] = useState({});
+  const [category, setCategory] = useState("All");
+  const [lastAdded, setLastAdded] = useState({ id: null, n: 0 }); // which card hops after "Add to box"
   const [cart, setCart] = useState([]);
   const [addPulse, setAddPulse] = useState(0);
   // Order saved in Supabase, waiting for UPI payment + UTR
@@ -223,13 +301,11 @@ export default function EatOneSite() {
   const validPhone = /^[6-9]\d{9}$/.test(address.phone.trim());
   const validPincode = /^[1-9]\d{5}$/.test(address.pincode.trim());
 
-  const activeProduct = products.find((p) => p.id === activeProductId);
-  const accent = ACCENTS[activeProduct.accent];
-  const isExpanded = !!expandedSizes[activeProduct.id];
-  const visibleTiers = isExpanded ? activeProduct.prices : activeProduct.prices.slice(0, DEFAULT_VISIBLE_TIERS);
+  const shownProducts = category === "All" ? products : products.filter((p) => p.category === category);
 
   const addToCart = (product, tier) => {
     setAddPulse((n) => n + 1);
+    setLastAdded((l) => ({ id: product.id, n: l.n + 1 }));
     const key = `${product.id}-${tier.quantity}`;
     setCart((prev) => {
       const existing = prev.find((c) => c.key === key);
@@ -390,7 +466,7 @@ export default function EatOneSite() {
 
 
   return (
-    <div className="min-h-screen pt-[68px] md:pt-[76px] overflow-x-hidden" style={{ background: CREAM, color: DARK, fontFamily: "'Inter', sans-serif", colorScheme: "light" }}>
+    <div className="min-h-screen pt-[96px] md:pt-[106px] overflow-x-hidden" style={{ background: CREAM, color: DARK, fontFamily: "'Inter', sans-serif", colorScheme: "light" }}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap');
         .eo-display { font-family: 'Playfair Display', serif; }
@@ -409,22 +485,27 @@ export default function EatOneSite() {
         .eo-float { animation: eo-float 5.5s ease-in-out infinite; will-change: transform; }
         .eo-hop { animation: eo-hop 0.55s ease-out 1; }
         .eo-pop { animation: eo-pop 0.4s ease-out 1; }
+        @keyframes eo-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        .eo-marquee { animation: eo-marquee 40s linear infinite; }
         @keyframes eo-crossfade { 0%, 38% { opacity: 0; } 50%, 88% { opacity: 1; } 100% { opacity: 0; } }
         .eo-crossfade { opacity: 0; animation: eo-crossfade 12s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) {
-          .eo-float, .eo-hop, .eo-pop, .eo-crossfade, [style*="orbit-spin"], .nutrient-revolving > * { animation: none !important; }
+          .eo-float, .eo-hop, .eo-pop, .eo-crossfade, .eo-marquee, [style*="orbit-spin"], .nutrient-revolving > * { animation: none !important; }
         }
         html, body { overflow-x: hidden; max-width: 100%; }
       `}</style>
 
       {/* NAV */}
       <header className="fixed top-0 left-0 right-0 z-30 backdrop-blur border-b" style={{ background: "#F8F3E9EE", borderColor: "#2A201618" }}>
-        <div className="max-w-6xl mx-auto grid grid-cols-3 items-center px-5 py-3.5">
+        <div className="text-center text-[11px] md:text-xs font-medium text-white px-4 py-1.5 truncate" style={{ background: SAGE_GREEN }}>
+          Little bites. Thoughtful ingredients. Made with love in Bangalore.
+        </div>
+        <div className="max-w-6xl mx-auto grid grid-cols-[1fr_auto_1fr] gap-3 items-center px-5 py-3.5">
           <div className="flex items-center gap-3">
             <button className="md:hidden" onClick={() => setMobileMenuOpen((v) => !v)} aria-label="Menu">
               {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
-            <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
+            <nav className="hidden md:flex items-center gap-4 lg:gap-6 text-sm font-medium whitespace-nowrap">
               <button type="button" onClick={() => scrollToId("reels")} className="hover:opacity-70">Watch</button>
               <button type="button" onClick={() => scrollToId("nutrition")} className="hover:opacity-70">Nutrition</button>
             </nav>
@@ -435,14 +516,15 @@ export default function EatOneSite() {
             </span>
           </button>
           <div className="flex items-center justify-end gap-5">
-            <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
-              <button type="button" onClick={() => scrollToId("why")} className="hover:opacity-70">Why</button>
+            <nav className="hidden md:flex items-center gap-4 lg:gap-6 text-sm font-medium whitespace-nowrap">
+              <button type="button" onClick={() => scrollToId("why")} className="hover:opacity-70 hidden lg:inline">Why</button>
               <button type="button" onClick={() => scrollToId("faq")} className="hover:opacity-70">FAQ</button>
+              <button type="button" onClick={() => scrollToId("story")} className="hover:opacity-70">Our story</button>
               <a href="/track" className="hover:opacity-70">Track order</a>
             </nav>
             <button
               onClick={() => setCartOpen(true)}
-              className="relative flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white"
+              className="relative flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white whitespace-nowrap shrink-0"
               style={{ background: DARK }}
             >
               <ShoppingBag size={16} />
@@ -539,7 +621,7 @@ export default function EatOneSite() {
                 }}
               />
               <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/20" />
-              <span className="absolute top-3 left-3 text-[10px] font-semibold text-white bg-black/40 rounded-full px-2 py-0.5">REEL</span>
+              <span className="absolute top-3 left-3 text-[10px] font-semibold text-white bg-black/40 rounded-full px-2 py-0.5">REEL{reel.views ? ` · ${reel.views} views` : ""}</span>
               <div className="relative h-12 w-12 rounded-full bg-white/90 flex items-center justify-center group-hover:scale-110 transition">
                 <Play size={18} fill={DARK} color={DARK} />
               </div>
@@ -559,84 +641,49 @@ export default function EatOneSite() {
           </a>
         </div>
       </section>
-      <section id="products" className="max-w-6xl mx-auto px-5 py-16 md:py-20 scroll-mt-24">
-        <div className="text-center mb-10">
-          <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Mix & match</div>
-          <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Pick your favourite, then a size.</h2>
-        </div>
-
-        <div className="flex flex-wrap justify-center gap-2 mb-8">
-          {products.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => setActiveProductId(p.id)}
-              className="rounded-full px-4 py-2 text-sm font-semibold border transition"
-              style={
-                activeProductId === p.id
-                  ? { background: ACCENTS[p.accent].bg, color: "white", borderColor: ACCENTS[p.accent].bg }
-                  : { background: "transparent", color: DARK, borderColor: "#2A201633" }
-              }
-            >
-              {p.name}
-            </button>
+      {/* Gentle scrolling ribbon (stops when "reduce motion" is on) */}
+      <div className="overflow-hidden py-3 border-y" style={{ background: DARK, borderColor: "#2A201622" }} aria-hidden="true">
+        <div className="eo-marquee flex w-max gap-8 whitespace-nowrap text-xs md:text-sm font-semibold tracking-widest uppercase" style={{ color: "#F8F3E9" }}>
+          {[0, 1].map((copy) => (
+            <div key={copy} className="flex gap-8">
+              {["Little bites, big joy", "Thoughtfully made", "Snack happy, every day", "Made with love in Bangalore"].map((t) => (
+                <span key={t} className="flex items-center gap-8">{t} <span style={{ color: STAR_GOLD }}>✳</span></span>
+              ))}
+            </div>
           ))}
         </div>
+      </div>
 
-        <div className="rounded-3xl p-6 md:p-9" style={{ background: CREAM_ALT }}>
-          <div className="flex flex-col md:flex-row md:items-start gap-6 md:gap-10">
-            <div className="flex items-center gap-4 md:w-72 shrink-0">
-              <span key={addPulse} className={`shrink-0 ${addPulse ? "eo-hop" : ""}`}>
-                <Ladoo size={activeProduct.image ? 112 : 72} seed={activeProduct.id} src={activeProduct.image || LADOO_IMAGE} alt={activeProduct.name} />
-              </span>
-              <div>
-                <h3 className="eo-display text-xl font-semibold leading-tight">{activeProduct.name}</h3>
-                <p className="text-sm mt-1.5" style={{ color: MUTED }}>{activeProduct.blurb}</p>
-              </div>
-            </div>
+      <section id="products" className="max-w-6xl mx-auto px-5 py-16 md:py-20 scroll-mt-24">
+        <div className="text-center mb-8">
+          <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Mix & match</div>
+          <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2">Pick your favourite, then a size.</h2>
+          <p className="text-sm mt-2" style={{ color: MUTED }}>Every pack lists its ingredients and allergens. Tap "Ingredients &amp; allergens" on any product.</p>
+        </div>
 
-            <div className="flex-1 min-w-0">
-              <div className="flex gap-3 overflow-x-auto eo-scrollbar pb-2">
-                {visibleTiers.map((tier, i) => {
-                  const isSelected = selectedTier[activeProduct.id] === i;
-                  return (
-                    <button
-                      key={tier.quantity}
-                      onClick={() => setSelectedTier((s) => ({ ...s, [activeProduct.id]: i }))}
-                      className="flex flex-col items-center gap-2 rounded-2xl px-4 py-3.5 border-2 shrink-0 min-w-[104px] transition"
-                      style={{ borderColor: isSelected ? accent.ring : "transparent", background: CREAM }}
-                    >
-                      <Ladoo size={18 + i * 2.6} seed={activeProduct.id * 10 + i} src={activeProduct.image || LADOO_IMAGE} alt="" />
-                      <span className="eo-mono text-xs font-semibold">{tier.quantity}</span>
-                      {tier.minLadoos && (
-                        <span className="text-[10px]" style={{ color: "#2A201677" }}>~{tier.minLadoos}-{tier.maxLadoos} pcs</span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+        <div className="flex flex-wrap justify-center gap-2 mb-8" role="group" aria-label="Filter by category">
+          {["All", ...CATEGORIES].map((c) => {
+            const count = c === "All" ? products.length : products.filter((p) => p.category === c).length;
+            const on = category === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCategory(c)}
+                aria-pressed={on}
+                className="rounded-full px-4 py-2 text-sm font-semibold border transition"
+                style={on ? { background: DARK, color: "white", borderColor: DARK } : { borderColor: "#2A201633", color: DARK }}
+              >
+                {c === "All" ? "All snacks" : c} <span className="opacity-60">({count})</span>
+              </button>
+            );
+          })}
+        </div>
 
-              {activeProduct.prices.length > DEFAULT_VISIBLE_TIERS && (
-                <button
-                  onClick={() => setExpandedSizes((s) => ({ ...s, [activeProduct.id]: !s[activeProduct.id] }))}
-                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold"
-                  style={{ color: "#CB6A35" }}
-                >
-                  {isExpanded ? <>Show fewer sizes <ChevronUp size={14} /></> : <>Show more sizes (up to {activeProduct.prices[activeProduct.prices.length - 1].quantity}) <ChevronDown size={14} /></>}
-                </button>
-              )}
-
-              <div>
-                <button
-                  disabled={selectedTier[activeProduct.id] === undefined}
-                  onClick={() => addToCart(activeProduct, activeProduct.prices[selectedTier[activeProduct.id]])}
-                  className="mt-5 w-full md:w-auto inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white disabled:opacity-40 transition"
-                  style={{ background: accent.bg }}
-                >
-                  <Plus size={16} /> Add to your box
-                </button>
-              </div>
-            </div>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {shownProducts.map((p) => (
+            <ProductCard key={p.id} product={p} onAdd={addToCart} hopKey={lastAdded.id === p.id ? lastAdded.n : 0} />
+          ))}
         </div>
       </section>
 
@@ -692,6 +739,43 @@ export default function EatOneSite() {
       </section>
 
       {/* WHY */}
+      {/* STORY */}
+      <section id="story" className="px-5 py-16 md:py-20 scroll-mt-24" style={{ background: BAND }}>
+        <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-10 items-center">
+          <div>
+            <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Hi, we're EAT ONE</div>
+            <h2 className="eo-display text-3xl md:text-4xl font-semibold mt-2 leading-tight">
+              A little care. <em className="eo-display-italic" style={{ color: SAGE_GREEN, fontStyle: "italic" }}>In every bite.</em>
+            </h2>
+            <p className="mt-4 text-sm md:text-base" style={{ color: MUTED }}>
+              EAT ONE started with a simple idea: make everyday snacking a little more thoughtful, and a whole lot more enjoyable.
+            </p>
+            <p className="mt-3 text-sm md:text-base" style={{ color: MUTED }}>
+              Based in Bangalore, we share our batches, packing days and snack moments with a growing community on Instagram.
+              From granola mornings to little laddoo breaks, we love making room for the small things.
+            </p>
+            <a href={BRAND_INSTAGRAM} target="_blank" rel="noreferrer" className="inline-block mt-5 text-sm font-semibold" style={{ color: BURNT_ORANGE }}>
+              Come say hello on Instagram →
+            </a>
+          </div>
+          <div className="grid gap-3">
+            {[
+              { icon: Leaf, title: "Know your ingredients", text: "Every product lists its ingredients and allergens, right on this page." },
+              { icon: Heart, title: "Made for your everyday", text: "From slow breakfasts to those on-the-go moments." },
+              { icon: ShoppingBag, title: "A thoughtful little delivery", text: "A bit of Bangalore, on its way to your doorstep, with tracking on WhatsApp." },
+            ].map(({ icon: Icon, title, text }) => (
+              <div key={title} className="flex gap-3 rounded-2xl bg-white p-4 shadow-sm">
+                <span className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center" style={{ background: BADGE_GREEN_BG }}><Icon size={18} color={SAGE_GREEN} /></span>
+                <div>
+                  <div className="text-sm font-semibold">{title}</div>
+                  <div className="text-xs mt-0.5" style={{ color: MUTED }}>{text}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section id="why" className="max-w-6xl mx-auto px-5 py-16 md:py-20 scroll-mt-24">
         <div className="text-center mb-10">
           <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Small habit, big shift</div>
