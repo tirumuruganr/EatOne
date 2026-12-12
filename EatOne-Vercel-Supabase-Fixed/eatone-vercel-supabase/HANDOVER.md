@@ -37,7 +37,10 @@ Other Vercel projects in the TIRU team (`eat-one3`, `eat-one-rw36`, `eatone-app`
 | Google sign-in (Cloud Console) | Free | ₹0 | No billing account or card needed. Skip any "free trial" banner |
 | **Vercel** | **Pro** | **US$20/month per member who deploys** (charged in dollars on a card; the rupee amount depends on the exchange rate) | **Vercel's free Hobby plan is for personal, non-commercial use only. A shop is commercial, so Vercel's terms require Pro.** Pro includes US$20/month of usage credit, which is far more than this site needs |
 
-So the honest running cost is **about US$20/month for Vercel**, everything else free. (A free host that allows commercial use, such as Cloudflare, is possible but needs the `/api` code converted; not done.)
+**Decision (12 Dec 2026): the owner chose to stay on Vercel's free Hobby plan for now**, knowing it is meant for non-commercial use and that Vercel may pause the project. If Vercel emails about commercial use or pauses the site:
+1. Upgrade the team to **Pro** (Vercel → Settings → Billing → Upgrade). The site comes back as it was; no code changes.
+2. Or move to another host (e.g. Cloudflare); this needs the `/api` files converted by a developer.
+Keep the monthly CSV backups (section 7) so orders are never lost whatever happens to hosting. The database (Supabase) is separate and is not affected by anything Vercel does.
 
 ---
 
@@ -235,7 +238,7 @@ Use this to run the site entirely from the owner's GitHub, Supabase, Vercel and 
 5. NEW project → **Project Settings → API Keys**: copy the **Project URL** (`https://xxxx.supabase.co`) and a **Secret key** (`sb_secret_...`; click "Create new secret key" if none). The code accepts the new secret key and the older `service_role` key.
 
 ### Step 3: Vercel (the website)
-1. Owner signs up at **vercel.com** with **Continue with GitHub** (same GitHub account as step 1). Choose **Pro** for a business (see section 1A).
+1. Owner signs up at **vercel.com** with **Continue with GitHub** (same GitHub account as step 1). Choose Hobby (free) or Pro (see section 1A).
 2. **Add New → Project** → find `eatone-website` → **Import**. Framework: **Vite** (auto). Root Directory: `./`. Leave build settings as they are.
 3. Open **Environment Variables** on the same screen and add:
    - `SUPABASE_URL` = Project URL from step 2.5
