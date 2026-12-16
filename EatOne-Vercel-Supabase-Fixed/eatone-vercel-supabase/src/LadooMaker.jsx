@@ -4,11 +4,9 @@ import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 /* ------------------------------------------------------------------
    "Watch your ladoo come together" — one swipeable card per ladoo.
    Each card shows that ladoo's real ingredients (read from
-   src/shared/catalog.js) flying in and rolling into a single ladoo.
-   The Choco Hazelnut ladoo ends with a whole hazelnut pressed into
-   the middle. Everything is drawn in code (no images to maintain):
-   to change what a card shows, edit the product's `ingredients`
-   text in catalog.js.
+   src/shared/catalog.js) flying in, then the ladoo's own photo (the
+   same picture as its product card, `image` in catalog.js) appears.
+   To change a card, edit the product's `ingredients` or `image`.
 ------------------------------------------------------------------- */
 
 const GREEN = "#3F6D3E";
@@ -40,15 +38,6 @@ function kindOf(name) {
   const hit = rules.find(([k]) => n.includes(k));
   return hit ? hit[1] : "other";
 }
-
-// Main colour of each ingredient, also used for the specks on the finished ladoo.
-const SPECK = {
-  melon: "#EFE6CF", sesame: "#F2E6C9", blacksesame: "#2B2522", flax: "#7A4A26", pumpkin: "#5F8A3A",
-  sunflower: "#C9C2B0", poppy: "#F1EDE2", aliv: "#9B3D22", fenugreek: "#C9962E", almond: "#A3612F",
-  cashew: "#EED7A8", pistachio: "#8DB255", walnut: "#8C5A2E", hazelnut: "#9B6335", brazil: "#C9AE84",
-  date: "#5A2A1C", raisin: "#3A1F2B", makhana: "#FBF7EE", gond: "#F2D98A", ghee: "#F2B92E",
-  cocoa: "#3B2316", cardamom: "#9DB26A", ginger: "#D9B27A", oats: "#E8C98E", honey: "#E3A73A", other: "#C9A36A",
-};
 
 function Seeds({ c, stroke = "#00000022", r = 3.2, shape = "oval" }) {
   const pts = [[-6, -3], [5, -5], [0, 5], [7, 4], [-6, 6]];
@@ -154,45 +143,9 @@ export function IngredientIcon({ kind, size = 36 }) {
   );
 }
 
-// The finished ladoo: a round ball with specks of its ingredients.
-function LadooBall({ kinds, dark, size = 168, seed = 1 }) {
-  let s = seed * 9301 + 49297;
-  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-  const specks = [];
-  const palette = kinds.map((k) => SPECK[k]).filter(Boolean);
-  for (let i = 0; i < 70; i++) {
-    const a = rnd() * Math.PI * 2;
-    const r = Math.sqrt(rnd()) * 54;
-    specks.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, c: palette[i % palette.length] || "#C9A36A", w: 2 + rnd() * 3.5, rot: rnd() * 180 });
-  }
-  const id = `lg-${seed}`;
-  return (
-    <svg width={size} height={size} viewBox="-66 -66 132 132" aria-hidden="true">
-      <defs>
-        <radialGradient id={id} cx="38%" cy="32%" r="75%">
-          <stop offset="0%" stopColor={dark ? "#7A4B33" : "#E2B26E"} />
-          <stop offset="60%" stopColor={dark ? "#4A2C1D" : "#B9813F"} />
-          <stop offset="100%" stopColor={dark ? "#2A170D" : "#8A5A2B"} />
-        </radialGradient>
-        <clipPath id={`${id}-c`}><circle r="58" /></clipPath>
-      </defs>
-      <ellipse cx="4" cy="60" rx="46" ry="7" fill="#2A201622" />
-      <circle r="58" fill={`url(#${id})`} />
-      <g clipPath={`url(#${id}-c)`}>
-        {specks.map((p, i) => (
-          <ellipse key={i} cx={p.x} cy={p.y} rx={p.w} ry={p.w * 0.6} transform={`rotate(${p.rot} ${p.x} ${p.y})`} fill={p.c} opacity="0.9" />
-        ))}
-      </g>
-      <ellipse cx="-20" cy="-24" rx="16" ry="9" fill="#FFFFFF" opacity="0.18" transform="rotate(-30 -20 -24)" />
-    </svg>
-  );
-}
-
 function LadooCard({ product, index, active, playKey, onShop }) {
   const names = ingredientList(product.ingredients);
   const kinds = names.map(kindOf);
-  const dark = kinds.includes("cocoa");
-  const centrepiece = /hazelnut/i.test(product.name) ? "hazelnut" : null;
   const ring = names.length;
   const R = 112;
   const ballDelay = 1.2 + ring * 0.08 + 0.35;
@@ -226,23 +179,19 @@ function LadooCard({ product, index, active, playKey, onShop }) {
             </div>
           );
         })}
-        <div className="eo-ball absolute left-1/2 top-1/2" style={{ marginLeft: -84, marginTop: -84, "--ball": `${ballDelay}s` }}>
-          <LadooBall kinds={kinds} dark={dark} seed={index + 3} />
-          {centrepiece && (
-            <div
-              className="eo-centre absolute left-1/2 top-1/2 rounded-full flex items-center justify-center"
-              style={{ width: 64, height: 64, marginLeft: -32, marginTop: -38, background: "radial-gradient(circle, #F6E7CFd9 0 48%, #F6E7CF00 68%)", "--centre": `${ballDelay + 0.7}s` }}
-            >
-              <IngredientIcon kind={centrepiece} size={62} />
-            </div>
-          )}
+        <div className="eo-ball absolute left-1/2 top-1/2" style={{ marginLeft: -90, marginTop: -90, "--ball": `${ballDelay}s` }}>
+          {/* The same photo as the product card (product.image in catalog.js) */}
+          <img
+            src={product.image}
+            alt={product.name}
+            loading="lazy"
+            className="h-[180px] w-[180px] rounded-full object-cover shadow-lg"
+            style={{ border: "4px solid #fff" }}
+          />
         </div>
       </div>
       <div className="px-5 pb-5 pt-1 text-center flex-1 flex flex-col">
         <h3 className="eo-display text-xl font-semibold leading-tight" style={{ color: DARK }}>{product.name}</h3>
-        {centrepiece && (
-          <p className="text-xs mt-1" style={{ color: GREEN }}>With a whole hazelnut in the middle</p>
-        )}
         <div className="mt-3 flex flex-wrap justify-center gap-1.5">
           {names.map((n, i) => (
             <span key={n} className="inline-flex items-center gap-1 rounded-full pl-0.5 pr-2.5 py-0.5 text-[11px] font-medium" style={{ background: "#F4EFE6", color: DARK }}>
@@ -329,16 +278,14 @@ export default function LadooMaker({ items, onShop }) {
         /* Playing: ingredients appear, fly in, then the ladoo forms. */
         .eo-maker-play .eo-ing { animation: eo-ing-in .45s ease-out var(--in) forwards, eo-ing-fly .7s cubic-bezier(.55,0,.75,.4) var(--fly) forwards; }
         .eo-maker-play .eo-ball { opacity: 0; transform: scale(0.2); animation: eo-ball-in .75s cubic-bezier(.2,1.4,.4,1) var(--ball) forwards; }
-        .eo-maker-play .eo-centre { opacity: 0; animation: eo-centre-in .6s cubic-bezier(.2,1.3,.4,1) var(--centre) forwards; }
         @keyframes eo-ing-in { to { opacity: 1; transform: translate(var(--x), var(--y)) scale(1); } }
         @keyframes eo-ing-fly { from { opacity: 1; transform: translate(var(--x), var(--y)) scale(1) rotate(0deg); } 85% { opacity: 1; } to { opacity: 0; transform: translate(0, 0) scale(0.35) rotate(200deg); } }
-        @keyframes eo-ball-in { 0% { opacity: 0; transform: scale(0.2) rotate(-90deg); } 60% { opacity: 1; transform: scale(1.08) rotate(8deg); } to { opacity: 1; transform: scale(1) rotate(0deg); } }
-        @keyframes eo-centre-in { 0% { opacity: 0; transform: translateY(-60px) scale(1.3); } 70% { opacity: 1; transform: translateY(3px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @keyframes eo-ball-in { 0% { opacity: 0; transform: scale(0.4); } 60% { opacity: 1; transform: scale(1.05); } to { opacity: 1; transform: scale(1); } }
         .eo-strip { scrollbar-width: none; }
         .eo-strip::-webkit-scrollbar { display: none; }
         @media (prefers-reduced-motion: reduce) {
           .eo-maker .eo-ing { animation: none !important; opacity: 0 !important; }
-          .eo-maker .eo-ball, .eo-maker .eo-centre { animation: none !important; opacity: 1 !important; transform: none !important; }
+          .eo-maker .eo-ball { animation: none !important; opacity: 1 !important; transform: none !important; }
         }
       `}</style>
 
