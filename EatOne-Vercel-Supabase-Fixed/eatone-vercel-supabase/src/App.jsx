@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import QRCode from "qrcode";
 import { createOrder, submitUtr } from "./orderApi.js";
+import LadooMaker from "./LadooMaker.jsx";
 import {
   products, CATEGORIES, getShippingWeight, isMetroPincode, calculateDeliveryCharge,
   parseTierGrams, inferRegionFromPincode,
@@ -18,7 +19,6 @@ import {
 ------------------------------------------------------------------- */
 const BRAND_LOGO = "/eatone-logo.png"; // served from public/, so it never breaks on redeploy
 const LADOO_IMAGE = "https://eatone.vercel.app/assets/ladoo-real-BUc1IaPf.png";
-const BOWL_IMAGE = "https://eatone.vercel.app/assets/ladoo-bowl-D35IW5oU.jpg";
 // WhatsApp number, UPI ID, FSSAI number: edit them in src/shared/business.js
 
 /* Instagram reels shown in "From our kitchen, to your feed".
@@ -81,7 +81,6 @@ function saveOrder(order) {
 
 const DEFAULT_VISIBLE_TIERS = 3; // show 500g/750g/1kg by default, rest behind "show more sizes"
 
-const ORBIT_INGREDIENTS = ["Almonds", "Flax Seeds", "Sunflower Seeds", "Rolled Oats", "Cashews", "Hazelnuts", "Pumpkin Seeds", "Walnuts"];
 
 const benefits = [
   { icon: Flame, title: "Energy", text: "Slow-release fuel from nuts and jaggery — no sugar crash by 4pm." },
@@ -713,54 +712,20 @@ export default function EatOneSite() {
         </div>
       </section>
 
-      {/* INGREDIENTS */}
-      <section id="nutrition" className="max-w-4xl mx-auto px-5 py-16 md:py-20 text-center scroll-mt-24">
-        <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Daily Nutrition</div>
-        <h2 className="eo-display text-3xl md:text-5xl font-semibold mt-2 leading-tight">
-          A bowl of <em className="eo-display-italic" style={{ color: SAGE_GREEN, fontStyle: "italic" }}>simple, honest</em> ingredients.
-        </h2>
-        <p className="mt-4 max-w-md mx-auto text-sm md:text-base" style={{ color: MUTED }}>
-          Nothing artificial. Nothing hidden. Just the things grandma would approve of.
-        </p>
-        <div className="relative mt-14 mx-auto flex items-center justify-center" style={{ width: "min(80vw, 420px)", height: "min(80vw, 420px)" }}>
-          <div className="relative h-52 w-52 md:h-80 md:w-80 rounded-full overflow-hidden shadow-lg">
-            {/* Flat, top-down drawing of the ingredients (public/products/ingredients-bowl.jpg) */}
-            <img src="/products/ingredients-bowl.jpg" alt="Top view of a bowl of oats, nuts and seeds" className="h-full w-full object-cover" />
-          </div>
-          {ORBIT_INGREDIENTS.map((name, i) => {
-            const duration = 28;
-            const delay = -(duration / ORBIT_INGREDIENTS.length) * i;
-            return (
-              <div
-                key={name}
-                className="absolute top-1/2 left-1/2"
-                style={{
-                  width: 0,
-                  height: 0,
-                  transform: `rotate(${(360 / ORBIT_INGREDIENTS.length) * i}deg)`,
-                  animation: `orbit-spin ${duration}s linear infinite`,
-                  animationDelay: `${delay}s`,
-                }}
-              >
-                <div style={{ transform: "translate(clamp(118px, 31vw, 205px), 0)" }}>
-                  <div
-                    className="rounded-full px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap shadow-sm"
-                    style={{
-                      background: CARD,
-                      border: `1px solid ${SAGE_GREEN}33`,
-                      color: SAGE_GREEN,
-                      animation: `orbit-counter-spin ${duration}s linear infinite`,
-                      animationDelay: `${delay}s`,
-                    }}
-                  >
-                    {name}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+      {/* HOW EACH LADOO IS MADE — swipe through the ladoos (src/LadooMaker.jsx) */}
+      <section id="nutrition" className="py-16 md:py-20 scroll-mt-24">
+        <div className="max-w-4xl mx-auto px-5 text-center">
+          <div className="text-xs font-semibold tracking-widest uppercase" style={{ color: SAGE_GREEN }}>Watch it come together</div>
+          <h2 className="eo-display text-3xl md:text-5xl font-semibold mt-2 leading-tight">
+            Every ingredient, <em className="eo-display-italic" style={{ color: SAGE_GREEN, fontStyle: "italic" }}>one little ladoo.</em>
+          </h2>
+          <p className="mt-4 max-w-md mx-auto text-sm md:text-base" style={{ color: MUTED }}>
+            Swipe through our ladoos and watch what goes into each one. Nothing hidden.
+          </p>
         </div>
-
+        <div className="mt-10">
+          <LadooMaker items={products.filter((p) => p.category === "Nutrition laddoos")} onShop={() => scrollToId("products")} />
+        </div>
       </section>
 
       {/* WHY */}
